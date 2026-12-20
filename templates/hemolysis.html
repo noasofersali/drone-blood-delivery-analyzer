@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_box %}
+
+{% block content %}
+<section class="hero">
+    <h1>1 · Hemolysis analysis</h1>
+    <p class="lead">Upload a CSV with unit ID, group, day and hemolysis values. The app detects the columns,
+        runs a one-way ANOVA for each day and plots every unit over time (the day06 app).</p>
+</section>
+
+<section class="card">
+    <form class="upload-form" method="post" enctype="multipart/form-data">
+        <label class="field field-file">
+            <span class="field-label">CSV file</span>
+            <input type="file" name="file" accept=".csv,text/csv">
+        </label>
+        <label class="field field-alpha">
+            <span class="field-label">Significance level (α)</span>
+            <input type="number" name="alpha" min="0.000001" max="0.999999" step="any" value="{{ alpha_value }}" required>
+        </label>
+        <button class="button" type="submit">Analyze</button>
+        <button class="button button-secondary" type="submit" name="example" value="1" formnovalidate>Use example file</button>
+    </form>
+</section>
+
+{{ error_box(error) }}
+
+{% if results %}
+    {% include "_hemo_results.html" %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {% if results %}<script src="{{ url_for('static', filename='js/hemolysis.js') }}"></script>{% endif %}
+{% endblock %}

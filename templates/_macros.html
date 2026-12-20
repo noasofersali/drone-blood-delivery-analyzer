@@ -1,0 +1,31 @@
+{# Small reusable pieces. #}
+
+{% macro chart(id, tall=false) -%}
+    <div class="chart {{ 'chart-tall' if tall }}" data-chart="{{ id }}"></div>
+{%- endmacro %}
+
+{% macro chart_data(charts) -%}
+    <script type="application/json" class="chart-data">{{ charts|tojson }}</script>
+{%- endmacro %}
+
+{% macro stat(label, value, sub="", tone="") -%}
+    <article class="metric {{ 'metric-' ~ tone if tone }}">
+        <span class="metric-label">{{ label }}</span>
+        <strong class="metric-value">{{ value }}</strong>
+        {% if sub %}<span class="metric-sub">{{ sub }}</span>{% endif %}
+    </article>
+{%- endmacro %}
+
+{% macro error_box(error) -%}
+    {% if error %}
+        <div class="alert" role="alert"><strong>Something went wrong.</strong> {{ error }}</div>
+    {% endif %}
+{%- endmacro %}
+
+{% macro number_field(name, label, value, default, step="any") -%}
+    <label class="field">
+        <span class="field-label">{{ label }}</span>
+        <input type="number" name="{{ name }}" step="{{ step }}" value="{{ value }}"
+               placeholder="{{ default if default is not none else '' }}">
+    </label>
+{%- endmacro %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_box, number_field %}
+
+{% block content %}
+<section class="hero">
+    <h1>5 · Weather and route</h1>
+    <p class="lead">Choose the start and the drop point on the map. The app downloads the weather for both points
+        (Open-Meteo), checks the go / no-go rules, the flight time, the parachute drift and the blood temperature.</p>
+</section>
+
+<form id="weather-form" method="post" action="{{ url_for('weather_page') }}">
+    <section class="card">
+        <div class="map-layout">
+            <div>
+                <div class="pick-switch" role="radiogroup" aria-label="What a click on the map sets">
+                    <span class="field-label">A click on the map sets the</span>
+                    <label><input type="radio" name="pick" value="drop" checked> Drop point</label>
+                    <label><input type="radio" name="pick" value="start"> Start</label>
+                </div>
+                <div id="route-map" class="map"></div>
+                <p id="pick-message" class="hint" role="status">Loading the map…</p>
+            </div>
+            <div class="form-stack">
+                <label class="field"><span class="field-label">Start (lat, lon)</span>
+                    <input type="text" name="start" value="{{ form.start }}"></label>
+                <label class="field"><span class="field-label">Drop point (lat, lon)</span>
+                    <input type="text" name="drop" value="{{ form.drop }}"></label>
+                <label class="field"><span class="field-label">Date</span>
+                    <input type="date" name="date" value="{{ form.date }}"></label>
+                <label class="field"><span class="field-label">Take-off hour</span>
+                    <select name="hour">
+                        {% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if form.hour|string == h|string }}>{{ '%02d'|format(h) }}:00</option>{% endfor %}
+                    </select></label>
+                <button class="button" type="submit">Update</button>
+                <p class="hint">The chosen points are sent to Open-Meteo to get their weather.</p>
+            </div>
+        </div>
+        <details class="field-group wide">
+            <summary>Drone, drop and box settings</summary>
+            <div class="form-grid">
+                {% for key, label, low, high in fields %}{{ number_field(key, label, form[key], defaults[key]) }}{% endfor %}
+                {% for key, label, low, high, default in plan_fields %}{{ number_field(key, label, form[key], default) }}{% endfor %}
+            </div>
+        </details>
+    </section>
+</form>
+
+<div id="weather-error">{{ error_box(error) }}</div>
+<div id="weather-results">
+    {% if results %}{% include "_weather_results.html" %}{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/weather.js') }}"></script>
+{% endblock %}

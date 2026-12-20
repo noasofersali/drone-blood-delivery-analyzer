@@ -1,0 +1,14 @@
+{# The two result tables. #}
+<div class="card">
+    <h3>ANOVA results</h3>
+    {% with columns=results.anova_columns, rows=results.anova_rows %}
+        {% include "_hemo_table.html" %}
+    {% endwith %}
+</div>
+
+<div class="card">
+    <h3>Group statistics</h3>
+    {% with columns=results.group_columns, rows=results.group_rows %}
+        {% include "_hemo_table.html" %}
+    {% endwith %}
+</div>

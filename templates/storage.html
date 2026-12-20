@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chart, chart_data, stat, error_box %}
+
+{% block content %}
+<section class="hero">
+    <h1>2 · Storage and transport effect</h1>
+    <p class="lead">Is the hemolysis of a unit higher than expected from its storage age alone?
+        Excess = observed − expected from the literature curve, per unit, group and day.</p>
+</section>
+
+<section class="card">
+    <form class="form-grid" method="post" enctype="multipart/form-data">
+        <label class="field">
+            <span class="field-label">Hemolysis file (as in Tab 1)</span>
+            <input type="file" name="hemolysis" accept=".csv,text/csv">
+        </label>
+        <label class="field">
+            <span class="field-label">Units table (ID, storage age in days, flight ID)</span>
+            <input type="file" name="units" accept=".csv,text/csv">
+        </label>
+        <label class="field">
+            <span class="field-label">Expected curve</span>
+            <select name="method">
+                <option value="fit" {{ 'selected' if form.method == 'fit' }}>Fitted curve a + b·(1 − e^(−d/τ))</option>
+                <option value="interp" {{ 'selected' if form.method == 'interp' }}>Straight lines between points</option>
+            </select>
+        </label>
+        <label class="field">
+            <span class="field-label">Literature series</span>
+            <select name="source">
+                <option value="">The one with the most points</option>
+                {% for s in sources %}<option value="{{ s }}" {{ 'selected' if form.source == s }}>{{ s }}</option>{% endfor %}
+            </select>
+        </label>
+        <div class="form-actions">
+            <button class="button" type="submit">Analyze</button>
+            <button class="button button-secondary" type="submit" name="example" value="1">Use example files</button>
+        </div>
+    </form>
+</section>
+
+{{ error_box(error) }}
+
+{% if results %}
+{% set curve = results.curve %}
+<section class="results">
+    <div class="results-header">
+        <h2>Results</h2>
+        <p class="muted">{{ results.names }}</p>
+    </div>
+
+    {% if results.missing %}
+        <div class="alert alert-warn">Units in the hemolysis file but not in the units table (left out):
+            {{ results.missing|join(', ') }}</div>
+    {% endif %}
+
+    <div class="metric-grid">
+        {% if curve.method == 'fit' %}
+            {{ stat("Expected curve (" ~ curve.source ~ ")", "a + b·(1 − e^(−d/τ))",
+                    "a = %.3f %%, b = %.3f %%, τ = %.1f d, R² = %.3f"|format(curve.a, curve.b, curve.tau, curve.r2)) }}
+        {% else %}
+            {{ stat("Expected curve", "Interpolation", "straight lines between the points of " ~ curve.source) }}
+        {% endif %}
+        {{ stat("Control group", results.control or "none found",
+                "the best baseline: same lab, same method" if results.control else "name a group 'control' to compare with it") }}
+        {% set link = results.link %}
+        {{ stat("Excess vs. impact g (Spearman)", "ρ = " ~ (link.rho|num(2)), "p " ~ (link.p|pval) ~ " · " ~ link.n_flights ~ " flights",
+                "warn" if link.warning) }}
+    </div>
+    {% if link.warning %}<p class="hint warn-text">{{ link.warning }}</p>{% endif %}
+
+    <div class="card">
+        <h3>Expected hemolysis by storage age, with your units</h3>
+        <p class="hint">Grey line: expected from storage alone. Band: range between the literature series. Points:
+            your units on the last study day, placed at their storage age. Literature values come from other labs.</p>
+        {{ chart("storage-curve") }}
+    </div>
+
+    <div class="card-row">
+        <div class="card">
+            <h3>Excess hemolysis by group and day</h3>
+            {{ chart("storage-excess") }}
+        </div>
+        <div class="card">
+            <h3>Excess hemolysis vs. impact peak of the flight</h3>
+            {% if link.points %}{{ chart("storage-link") }}{% else %}<p class="muted">{{ link.warning }}</p>{% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Mean excess per group and day</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Group</th><th class="num">Day</th><th class="num">n</th><th class="num">Mean excess (%)</th>
+                    <th class="num">SEM</th><th class="num">t</th><th class="num">p (vs 0)</th>
+                    <th class="num">vs control</th><th class="num">&gt; 0.8 %</th><th class="num">&gt; 1 %</th></tr></thead>
+                <tbody>
+                {% for row in results.summary %}
+                    <tr><td>{{ row.group }}</td><td class="num">{{ row.day|num }}</td><td class="num">{{ row.n }}</td>
+                        <td class="num">{{ row.mean|num }}</td><td class="num">{{ row.sem|num }}</td><td class="num">{{ row.t|num(2) }}</td>
+                        <td class="num">{{ row.p|pval }}</td><td class="num">{{ row.vs_control|num }}</td>
+                        <td class="num {{ 'cell-bad' if row.above_eu }}">{{ row.above_eu }}</td>
+                        <td class="num {{ 'cell-bad' if row.above_fda }}">{{ row.above_fda }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <details class="card">
+        <summary><h3 class="inline">Every measurement ({{ results.table|length }})</h3></summary>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Unit</th><th>Group</th><th>Flight</th><th class="num">Day</th><th class="num">Age on that day (d)</th>
+                    <th class="num">Observed (%)</th><th class="num">Expected (%)</th><th class="num">Excess (%)</th></tr></thead>
+                <tbody>
+                {% for row in results.table %}
+                    <tr><td>{{ row.ID }}</td><td>{{ row.group }}</td><td>{{ row.flight_id or '—' }}</td><td class="num">{{ row.day|num }}</td>
+                        <td class="num">{{ row.age_on_day|num }}</td><td class="num {{ 'cell-bad' if row.hemolysis > 0.8 }}">{{ row.hemolysis|num }}</td>
+                        <td class="num">{{ row.expected|num }}</td><td class="num">{{ row.excess|num }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+
+    <p class="hint">Assumptions: one literature curve for all units (SAGM red cells); a unit's age grows by one day per
+        study day; the flight link uses the impact peak of the unit's flight from Tab 3.</p>
+    {{ chart_data(results.charts) }}
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "_macros.html" import chart, chart_data, stat, error_box, number_field %}
+
+{% block content %}
+<section class="hero">
+    <h1>3 · Flight analysis</h1>
+    <p class="lead">From the box's pressure and acceleration logs: flight phases, descent speed, and the parachute
+        opening and impact — peak g, velocity change, force and impulse.</p>
+</section>
+
+<section class="card">
+    <form class="source-grid" method="post" enctype="multipart/form-data">
+        <fieldset class="field-group">
+            <legend>Example flight</legend>
+            <label class="field">
+                <span class="field-label">Flight</span>
+                <select name="example_flight">
+                    {% for f in examples %}<option {{ 'selected' if form.example_flight == f }}>{{ f }}</option>{% endfor %}
+                </select>
+            </label>
+            <button class="button button-secondary" type="submit" name="source" value="example">Analyze example flight</button>
+        </fieldset>
+        <fieldset class="field-group">
+            <legend>Your flight</legend>
+            <label class="field"><span class="field-label">Acceleration CSV (time, x, y, z in g)</span>
+                <input type="file" name="accel" accept=".csv,text/csv"></label>
+            <label class="field"><span class="field-label">Pressure CSV (time, pressure in Pa)</span>
+                <input type="file" name="pressure" accept=".csv,text/csv"></label>
+            <label class="field"><span class="field-label">Flight ID</span>
+                <input type="text" name="flight_id" value="{{ form.flight_id }}" placeholder="e.g. F04" maxlength="20"></label>
+            <input type="hidden" name="upload_ids" value="{{ form.upload_ids }}">
+            <button class="button" type="submit" name="source" value="upload">Analyze</button>
+        </fieldset>
+
+        <details class="field-group wide" {{ 'open' if form.phase_release or form.phase_opening or form.phase_impact or form.mass or form.cutoff_hz }}>
+            <summary>Settings and manual phase boundaries</summary>
+            <div class="form-grid">
+                {% for key, label, low, high in fields %}
+                    {{ number_field(key, label, form[key], defaults[key]) }}
+                {% endfor %}
+            </div>
+            <p class="hint">Leave a phase time empty to use the automatic one. Times are in seconds on the logger clock.</p>
+            <div class="form-grid">
+                {% for key, label in phase_fields %}
+                    {{ number_field("phase_" ~ key, label ~ " (s)", form["phase_" ~ key], none) }}
+                {% endfor %}
+                <label class="field"><span class="field-label">Why the boundaries were moved</span>
+                    <input type="text" name="phase_note" value="{{ form.phase_note }}" maxlength="300"></label>
+            </div>
+            <p class="hint">Weather at the drop (optional, for your own flights): downloaded from the Open-Meteo
+                archive and saved to the weather log.</p>
+            <div class="form-grid">
+                <label class="field"><span class="field-label">Drop point (lat, lon)</span>
+                    <input type="text" name="drop_point" value="{{ form.drop_point }}" placeholder="31.25, 34.79"></label>
+                <label class="field"><span class="field-label">Date</span>
+                    <input type="date" name="drop_date" value="{{ form.drop_date }}"></label>
+                {{ number_field("drop_hour", "Hour (0–23)", form.drop_hour, 12, 1) }}
+            </div>
+        </details>
+    </form>
+</section>
+
+{{ error_box(error) }}
+
+{% if results %}
+{% set r = results.r %}
+<section class="results">
+    <div class="results-header">
+        <h2>Flight {{ results.flight_id }}</h2>
+        <p class="muted">acceleration at {{ r.sample_rate|fixed(0) }} Hz · payload {{ r.mass|num }} kg · ground pressure {{ r.p0|fixed(0) }} Pa</p>
+    </div>
+    {% if results.weather_note %}<p class="hint">{{ results.weather_note }}</p>{% endif %}
+    {% if results.phases_moved %}
+        <div class="alert alert-warn">Phase boundaries set by hand{% if form.phase_note %} — “{{ form.phase_note }}”{% endif %}:
+            {% for p in results.phases_moved %}{{ p.name }} {{ p.auto|fixed(2) }} s → {{ p.manual|fixed(2) }} s{{ '; ' if not loop.last }}{% endfor %}</div>
+    {% endif %}
+
+    {% set cc = r.crosscheck %}
+    <div class="metric-grid">
+        {{ stat("Drop height", (r.drop_height|fixed(0)) ~ " m", "fall time " ~ (r.fall_time|fixed(1)) ~ " s") }}
+        {{ stat("Descent under parachute", (r.descent_speed|fixed(2)) ~ " m/s", "free fall up to " ~ (r.free_fall_speed|fixed(1)) ~ " m/s") }}
+        {{ stat("Parachute opening", ((r.opening.peak_g|fixed(1)) ~ " g") if r.opening else "not found",
+                ("at " ~ (r.opening.peak_time|fixed(2)) ~ " s") if r.opening else "no peak above 5 g") }}
+        {{ stat("Impact", ((r.impact.peak_g|fixed(1)) ~ " g") if r.impact else "not found",
+                ("|Δv| " ~ (r.impact.dv|fixed(2)) ~ " m/s · " ~ (r.impact.peak_force|fixed(0)) ~ " N") if r.impact else "") }}
+        {% if cc %}
+            {{ stat("Sensor cross-check", (cc.difference * 100)|fixed(1) ~ " %",
+                    "Δv " ~ (cc.dv|fixed(2)) ~ " vs. descent " ~ (cc.descent_speed|fixed(2)) ~ " m/s" ~ ("" if cc.ok else " — check the data"),
+                    "ok" if cc.ok else "bad") }}
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h3>Height and vertical speed (from pressure)</h3>
+        <p class="hint">Phase bands: hover, free fall, parachute opening, parachute descent, on the ground.</p>
+        {{ chart("flight-height") }}
+    </div>
+    <div class="card">
+        <h3>Acceleration, whole window</h3>
+        <p class="hint">|a| is shown; click x, y or z in the legend to add an axis. The event samples are kept at full rate.</p>
+        {{ chart("flight-accel") }}
+    </div>
+
+    {% for label, e in results.events if e %}
+        {% set key = 'impact' if label == 'Impact' else 'opening' %}
+        <div class="card">
+            <div class="card-header"><h3>{{ label }}</h3>
+                <span class="muted">{{ e.start|fixed(3) }}–{{ e.end|fixed(3) }} s · above threshold {{ (e.duration * 1000)|fixed(1) }} ms</span></div>
+            <div class="table-wrap">
+                <table class="data-table compact">
+                    <thead><tr><th></th><th class="num">x</th><th class="num">y</th><th class="num">z</th><th class="num">total</th></tr></thead>
+                    <tbody>
+                        <tr><td>Peak (g)</td>{% for v in e.peak_axes_g %}<td class="num">{{ v|fixed(1) }}</td>{% endfor %}<td class="num"><strong>{{ e.peak_g|fixed(1) }}</strong></td></tr>
+                        <tr><td>Δv (m/s)</td>{% for v in e.dv_axes %}<td class="num">{{ v|fixed(2) }}</td>{% endfor %}<td class="num"><strong>{{ e.dv|fixed(2) }}</strong></td></tr>
+                        <tr><td>Peak force (N) · impulse (N·s)</td><td></td><td></td><td></td><td class="num">{{ e.peak_force|fixed(0) }} · {{ e.impulse|fixed(1) }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="chart-row-3">
+                {{ chart("flight-" ~ key ~ "-accel") }}
+                {{ chart("flight-" ~ key ~ "-velocity") }}
+                {{ chart("flight-" ~ key ~ "-force") }}
+            </div>
+        </div>
+    {% endfor %}
+
+    <div class="card-row">
+        <div class="card">
+            <h3>Shocks in the whole window</h3>
+            <table class="data-table compact">
+                <tbody>
+                {% for level, n in r.shocks.items() %}<tr><td>Events above {{ level }} g</td><td class="num">{{ n }}</td></tr>{% endfor %}
+                <tr><td>Time above 2 g</td><td class="num">{{ (r.time_above_2g * 1000)|fixed(0) }} ms</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <h3>Vibration (RMS of |a|) per phase</h3>
+            <table class="data-table compact">
+                <tbody>{% for name, v in r.rms.items() %}<tr><td>{{ name }}</td><td class="num">{{ v|fixed(2) }} g</td></tr>{% endfor %}</tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>All analysed flights</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead><tr><th>Flight</th><th class="num">Height (m)</th><th class="num">Descent (m/s)</th><th class="num">Opening (g)</th>
+                    <th class="num">Impact (g)</th><th class="num">|Δv| (m/s)</th><th class="num">Impulse (N·s)</th><th class="num">Shocks &gt; 10 g</th>
+                    <th class="num">Sensors differ</th><th>Weather logged at</th><th class="num">Wind (m/s)</th>
+                    <th class="num">From (°)</th><th class="num">Gusts (m/s)</th><th class="num">Air (°C)</th></tr></thead>
+                <tbody>
+                {% for f in results.table %}
+                    <tr class="{{ 'row-active' if f.flight == results.flight_id }}">
+                        <td>{{ f.flight }}</td><td class="num">{{ f.drop_height|fixed(0) }}</td><td class="num">{{ f.descent_speed|fixed(2) }}</td>
+                        <td class="num">{{ f.opening_g|fixed(1) }}</td><td class="num">{{ f.impact_g|fixed(1) }}</td><td class="num">{{ f.impact_dv|fixed(2) }}</td>
+                        <td class="num">{{ f.impulse|fixed(1) }}</td><td class="num">{{ f.shocks_10g }}</td>
+                        <td class="num {{ 'cell-bad' if f.check_ok == false }}">{{ (f.difference * 100)|fixed(1) if f.difference is not none else '—' }} %</td>
+                        {% if f.weather %}
+                            <td class="nowrap">{{ f.weather.time }}</td><td class="num">{{ f.weather.wind_speed_ms }}</td>
+                            <td class="num">{{ f.weather.wind_dir_deg }}</td><td class="num">{{ f.weather.gust_ms }}</td>
+                            <td class="num">{{ f.weather.temperature_c }}</td>
+                        {% else %}<td colspan="5" class="muted">not logged</td>{% endif %}</tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="hint">These values are passed to Tab 2 (impact g of each unit's flight) and Tab 4 (calibration).</p>
+    </div>
+    {{ chart_data(results.charts) }}
+</section>
+{% endif %}
+{% endblock %}

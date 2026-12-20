@@ -1,0 +1,130 @@
+{# Replaced in place when a point, the date, the hour or a setting changes (static/js/weather.js). #}
+{% from "_macros.html" import chart, chart_data, stat %}
+{% set p = results.plan %}
+{% set s_day = results.start_day %}
+{% set d_day = results.drop_day %}
+<section class="results">
+    <div class="source-line">
+        {% for name, got in (("Start", s_day), ("Drop point", d_day)) %}
+            {% if got.live %}<span class="badge badge-ok">{{ name }}: live {{ got.source }}</span>
+            {% else %}<span class="badge badge-warn">{{ name }}: example data</span>{% endif %}
+        {% endfor %}
+        <span class="muted">{{ results.day }} · wind at {{ s_day.height }} m · ground height: start {{ s_day.elevation|fixed(0) }} m,
+            drop {{ d_day.elevation|fixed(0) }} m · downloaded {{ d_day.fetched_at }}</span>
+        {% if s_day.hours[results.hour].estimated or d_day.hours[results.hour].estimated %}<span class="badge badge-warn">wind at flight height estimated from 10 m</span>{% endif %}
+    </div>
+    {% for got in (s_day, d_day) if not got.live %}
+        {% if loop.first %}<p class="hint warn-text">{{ got.message }} Changing a point or the date tries again.</p>{% endif %}
+    {% endfor %}
+
+    <div class="verdict-row">
+        {% if p.go %}
+            <span class="verdict badge-ok">GO</span>
+        {% else %}
+            <span class="verdict badge-bad">NO-GO · {{ p.failed|join(', ') }}</span>
+            <span class="muted">{% if results.next_go is not none %}Next GO hour that day: {{ '%02d'|format(results.next_go) }}:00{% else %}No GO hour later that day.{% endif %}</span>
+        {% endif %}
+    </div>
+
+    <div class="card-row">
+        <div class="card">
+            <h3>Go / no-go rules at {{ '%02d'|format(results.hour) }}:00</h3>
+            <p class="hint">Wind, gusts and rain: the stricter (higher) value of the two points.</p>
+            <ul class="rules">
+                {% for rule in p.rules %}
+                    <li class="{{ 'rule-pass' if rule.ok else 'rule-fail' }}"><span aria-hidden="true">{{ '✓' if rule.ok else '✗' }}</span>
+                        <span class="rule-name">{{ rule.name }}</span> {{ rule.text }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="metric-grid metric-grid-2">
+            {{ stat("Distance", (p.distance_km|fixed(1)) ~ " km", "bearing " ~ (p.bearing|fixed(0)) ~ "°") }}
+            {{ stat("Wind at " ~ s_day.height ~ " m (route mean)", (p.wind|fixed(1)) ~ " m/s",
+                    "from " ~ (p.wind_from|fixed(0)) ~ "° · " ~ ("headwind " if p.headwind >= 0 else "tailwind ") ~ ((p.headwind|abs)|fixed(1)) ~ ", crosswind " ~ ((p.crosswind|abs)|fixed(1))) }}
+            {{ stat("Flight time", ((p.flight_min|fixed(0)) ~ " min") if p.ground_speed > 0 else "cannot fly",
+                    "ground speed " ~ (p.ground_speed|fixed(1)) ~ " m/s (air " ~ (results.settings.airspeed|num) ~ ")",
+                    "" if p.go or 'reach' not in p.failed else "bad") }}
+            {{ stat("Parachute drift", (p.drift.distance|fixed(0)) ~ " m",
+                    (p.drift.time|fixed(0)) ~ " s under the parachute, downwind") }}
+        </div>
+    </div>
+
+    <div class="card-row">
+        <div class="card">
+            <h3>Wind and gusts through the day</h3>
+            {{ chart("weather-wind") }}
+        </div>
+        <div class="card">
+            <h3>Parachute drift at the drop point (metres)</h3>
+            {{ chart("weather-drift") }}
+        </div>
+    </div>
+
+    <div class="card-row">
+        <div class="card">
+            <h3>Blood temperature during the flight</h3>
+            {% set c = results.cooling %}
+            <p class="hint">Air {{ p.t_air|fixed(1) }} °C (mean of the two points).
+                {% if c.limit is none %}The air is within 1–10 °C, so the blood stays in range.
+                {% else %}Leaves the range ({{ c.limit|num }} °C) after {{ c.t_limit|fixed(0) }} min{% endif %}
+                {% if c.arrival == c.arrival %} · {{ c.arrival|fixed(1) }} °C on arrival.{% endif %}</p>
+            {{ chart("weather-cooling") }}
+        </div>
+        <div class="card">
+            <h3>Air density at the drop point</h3>
+            <p>ρ = P / (R·T) = <strong>{{ p.rho|fixed(3) }} kg/m³</strong></p>
+            <p class="hint">Used by the drop simulator instead of the standard 1.225 kg/m³.</p>
+            <a class="button button-secondary" href="{{ url_for('drop', rho='%.3f'|format(p.rho), height=results.plan_in.drop_height) }}">Open in the drop simulator</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Hourly weather (start | drop point)</h3>
+        <div class="table-wrap">
+            <table class="data-table compact hourly">
+                <thead><tr><th>Hour</th><th class="num">Wind (m/s)</th><th class="num">From (°)</th><th class="num">Gusts at 10 m</th>
+                    <th class="num">Rain (mm/h)</th><th class="num">Air (°C)</th><th class="num">Pressure (hPa)</th></tr></thead>
+                <tbody>
+                {% set lim = results.settings %}
+                {% for row in results.rows %}
+                    <tr class="{{ 'row-active' if row.hour == results.hour }}">
+                        <td>{{ '%02d'|format(row.hour) }}:00</td>
+                        {% for key, limit in [('wind', lim.max_wind), ('wind_dir', none), ('gust', lim.max_gust), ('rain', lim.max_rain), ('temperature', none), ('pressure', none)] %}
+                            <td class="num">
+                                {% for point in (row.s, row.d) %}
+                                    {% set v = point[key] / 100 if key == 'pressure' else point[key] %}
+                                    <span class="{{ 'cell-bad' if limit is not none and v > limit }}">{{ v|fixed(0 if key in ('wind_dir', 'pressure') else 1) }}</span>{{ ' | ' if loop.first }}
+                                {% endfor %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <details class="card">
+        <summary><h3 class="inline">Weather log (latest {{ results.log|length }} rows, weather_log/weather_log.csv)</h3></summary>
+        {% if results.log %}
+        <div class="table-wrap">
+            <table class="data-table compact">
+                <thead><tr><th>Downloaded</th><th>Source</th><th>Flight</th><th>Point</th><th>Position</th><th>Time</th>
+                    <th class="num">Wind</th><th class="num">From</th><th class="num">Gusts</th><th class="num">°C</th></tr></thead>
+                <tbody>
+                {% for row in results.log %}
+                    <tr><td>{{ row.fetched_at }}</td><td>{{ row.source }}</td><td>{{ row.flight_id }}</td><td>{{ row.point }}</td>
+                        <td>{{ row.lat }}, {{ row.lon }}</td><td>{{ row.time }}</td><td class="num">{{ row.wind_speed_ms }}</td>
+                        <td class="num">{{ row.wind_dir_deg }}</td><td class="num">{{ row.gust_ms }}</td><td class="num">{{ row.temperature_c }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}<p class="muted">Nothing saved yet: every live download is added here.</p>{% endif %}
+    </details>
+
+    <p class="hint">Assumptions: ground speed = airspeed − headwind (the drone corrects for crosswind); the drift uses the
+        wind at flight height at the drop point; the box cools by Newton's law with one time constant.</p>
+    {{ chart_data(results.charts) }}
+    <script type="application/json" id="map-data">{{ results.map|tojson }}</script>
+</section>

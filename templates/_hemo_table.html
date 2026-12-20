@@ -1,0 +1,26 @@
+{# Generic data table. Expects `columns` (list of names) and `rows` (list of dicts). #}
+<div class="table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                {% for column in columns %}
+                    <th scope="col" class="{{ 'num' if rows and rows[0][column] is number else '' }}">{{ column }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    {% for column in columns %}
+                        {% set value = row[column] %}
+                        {% if value is number %}
+                            <td class="num">{{ value|pval if column == 'p' or column.endswith(' p') else value|num }}</td>
+                        {% else %}
+                            <td>{{ value }}</td>
+                        {% endif %}
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

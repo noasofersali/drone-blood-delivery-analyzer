@@ -1,0 +1,30 @@
+{# Summary cards: one per day. Shows the p-value before exclusions when units are excluded. #}
+<div class="stat-grid">
+    {% for row in results.anova_rows %}
+        {% set available = row.p == row.p %}{# NaN is not equal to itself #}
+        {% set significant = available and row.p < results.alpha %}
+        {% set before = results.baseline_p.get(row.Day) %}
+        {% set changed = before is not none and available and (before < results.alpha) != significant %}
+        <article class="stat-card {{ 'is-significant' if significant }} {{ 'is-changed' if changed }}">
+            <div class="stat-card-top">
+                <span class="stat-day">Day {{ row.Day|num }}</span>
+                {% if not available %}
+                    <span class="badge badge-na">Not available</span>
+                {% elif significant %}
+                    <span class="badge badge-sig">Significant</span>
+                {% else %}
+                    <span class="badge badge-ns">Not significant</span>
+                {% endif %}
+            </div>
+            <dl class="stat-values">
+                <div><dt>F({{ row['df between']|num }}, {{ row['df within']|num }})</dt><dd>{{ row.F|num(2) }}</dd></div>
+                <div><dt>p</dt><dd>{{ row.p|pval }}</dd></div>
+            </dl>
+            {% if before is not none %}
+                <p class="stat-before">
+                    {% if changed %}<strong>Result changed.</strong> {% endif %}With all measurements: p {{ before|pval }}
+                </p>
+            {% endif %}
+        </article>
+    {% endfor %}
+</div>

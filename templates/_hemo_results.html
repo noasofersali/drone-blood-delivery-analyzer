@@ -1,0 +1,50 @@
+{# Results section. Receives `results` from app.py as plain data. #}
+
+<section class="results">
+    <div class="results-header">
+        <h2>Results</h2>
+        <p class="muted">{{ results.file_name }} · α = {{ results.alpha }}</p>
+    </div>
+
+    {# Each block with an id is replaced after a unit is clicked (see static/js/plot.js). #}
+    <div id="excluded-bar">{% include "_hemo_excluded.html" %}</div>
+    <div id="summary">{% include "_hemo_summary.html" %}</div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3>Hemolysis over time</h3>
+            <span id="plot-status" class="plot-status" role="status"></span>
+        </div>
+        <p class="hint">Hover over a point to see its exact value. Click a point to drop that
+            measurement from the calculation. It turns into a gray ×, and a box opens where you can type
+            why (optional). Click it again to bring it back.</p>
+        <div class="plot-area">
+            <div id="hemolysis-plot" class="plot" data-upload-id="{{ results.upload_id }}" data-alpha="{{ results.alpha }}"></div>
+
+            {# Small box that opens next to a point when it is excluded, to add an optional note. #}
+            <form id="note-popover" class="note-popover" hidden>
+                <p class="note-popover-title">Excluded <strong data-popover-point></strong></p>
+                <label class="note-field">
+                    <span class="note-popover-label">Reason (optional)</span>
+                    <input type="text" maxlength="300" name="note" placeholder="e.g. hemolyzed sample" autocomplete="off">
+                </label>
+                <div class="note-popover-actions">
+                    <button type="button" class="link-button" data-popover-skip>Skip</button>
+                    <button type="submit" class="button button-small">Save note</button>
+                </div>
+            </form>
+        </div>
+        <script id="plot-data" type="application/json">{{ results.plot_data|tojson }}</script>
+    </div>
+
+    <div class="card">
+        <h3>Detected columns</h3>
+        <ul class="chips">
+            {% for role, column in results.detected_columns.items() %}
+                <li class="chip"><span class="chip-role">{{ role }}</span>{{ column }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div id="tables">{% include "_hemo_tables.html" %}</div>
+</section>

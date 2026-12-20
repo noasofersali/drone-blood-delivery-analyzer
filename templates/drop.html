@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import error_box, number_field %}
+
+{% block content %}
+<section class="hero">
+    <h1>4 · Drop simulator</h1>
+    <p class="lead">Fall, parachute opening and impact for any height, mass and parachute:
+        m·dv/dt = m·g − ½·ρ·C<sub>d</sub>·A·v², and a half-sine impact over the stopping distance.</p>
+</section>
+
+<section class="card">
+    <form id="drop-form" class="form-grid" method="post" action="{{ url_for('drop') }}">
+        {% for key, label, low, high in fields %}
+            {{ number_field(key, label, form[key], defaults[key]) }}
+        {% endfor %}
+        <input type="hidden" name="measured_from" value="{{ measured_from }}">
+        <div class="form-actions wide">
+            <button class="button" type="submit">Simulate</button>
+            <a class="button button-secondary" href="{{ url_for('drop') }}">Reset to defaults</a>
+            <span id="drop-status" class="plot-status" role="status"></span>
+        </div>
+    </form>
+    <form class="calibrate-form" method="post" action="{{ url_for('drop') }}">
+        <label class="field">
+            <span class="field-label">Calibrate from a measured flight (Tab 3)</span>
+            <select name="calibrate_from">
+                {% for fid, f in flights.items() %}
+                    <option value="{{ fid }}" {{ 'selected' if fid == calibrate_id }}>{{ fid }} · {{ f.drop_height|fixed(0) }} m ·
+                        descent {{ f.descent_speed|fixed(2) }} m/s · impact {{ f.impact_g|fixed(1) }} g</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="button button-secondary" type="submit">Calibrate</button>
+    </form>
+    <p class="hint">Changing a value updates the results. Empty fields use the default shown in grey.</p>
+</section>
+
+{{ error_box(error) }}
+
+<div id="drop-results">
+    {% if results %}{% include "_drop_results.html" %}{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ url_for('static', filename='js/drop.js') }}"></script>
+{% endblock %}

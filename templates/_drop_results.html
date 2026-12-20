@@ -1,0 +1,55 @@
+{# Replaced in place when a setting changes (static/js/drop.js). #}
+{% from "_macros.html" import chart, chart_data, stat %}
+{% set sim = results.sim %}
+{% set m = results.measured %}
+<section class="results">
+    {% if results.notes %}
+        <div class="alert alert-ok"><strong>Calibrated from flight {{ m.flight }}.</strong>
+            {% for n in results.notes %}{{ n }} {% endfor %}</div>
+    {% endif %}
+    <div class="status-line">
+        <span class="badge {{ {'ok': 'badge-ok', 'failed': 'badge-bad', 'outside': 'badge-warn'}[sim.status] }}">{{ sim.status_message }}</span>
+    </div>
+    <div class="metric-grid">
+        {{ stat("Fall time", (sim.t_fall|fixed(1)) ~ " s", "from " ~ (results.p.height|fixed(0)) ~ " m, release to ground") }}
+        {{ stat("Impact speed", (sim.v_impact|fixed(2)) ~ " m/s",
+                ("measured descent " ~ (m.descent_speed|fixed(2)) ~ " m/s") if m else
+                ("terminal under parachute " ~ (sim.v_terminal_parachute|fixed(2)) ~ " m/s")) }}
+        {{ stat("Parachute opening peak", ((sim.open_peak_g|fixed(1)) ~ " g") if sim.opened else "—",
+                ("measured " ~ (m.opening_g|fixed(1)) ~ " g") if m else ("speed at opening " ~ (sim.v_open|fixed(1)) ~ " m/s"),
+                "" if sim.opened else "bad") }}
+        {{ stat("Impact peak", (sim.impact_g|fixed(1)) ~ " g",
+                (("measured " ~ (m.impact_g|fixed(1)) ~ " g · ") if m else "") ~ (sim.impact_force|fixed(0)) ~ " N over " ~ ((sim.impact_duration * 1000)|fixed(1)) ~ " ms",
+                {'failed': 'bad', 'outside': 'warn'}.get(sim.status, '')) }}
+    </div>
+
+    <div class="card">
+        <h3>Speed and height after release</h3>
+        {{ chart("drop-fall") }}
+    </div>
+    <div class="card-row">
+        <div class="card">
+            <h3>Impact peak vs. drop height, one line per mass</h3>
+            {{ chart("drop-height-mass") }}
+        </div>
+        <div class="card">
+            <h3>With and without a parachute</h3>
+            {{ chart("drop-height-chute") }}
+        </div>
+    </div>
+    <div class="card-row">
+        <div class="card">
+            <h3>Impact peak vs. mass, one line per parachute diameter</h3>
+            {{ chart("drop-mass") }}
+        </div>
+        <div class="card">
+            <h3>Opening peak vs. opening delay</h3>
+            {{ chart("drop-delay") }}
+        </div>
+    </div>
+    <p class="hint">Dotted, faded lines: the box lands before the parachute is fully open, or (no parachute) far outside
+        the speeds the stopping distance was calibrated at — estimates only. Impact g grows with v², so the y axes are logarithmic.
+        Model limits: vertical motion only, no wind, no swinging under the parachute, linear parachute filling,
+        impact as one half-sine pulse.</p>
+    {{ chart_data(results.charts) }}
+</section>

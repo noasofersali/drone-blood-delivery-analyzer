@@ -1,0 +1,29 @@
+{# List of excluded measurements (unit + day), each with an optional note. Empty when nothing is excluded. #}
+{% if results.excluded_points %}
+    <div class="excluded-panel">
+        <div class="excluded-header">
+            <span class="excluded-label">Excluded measurements ({{ results.excluded_points|length }})</span>
+            <button type="button" class="link-button" data-restore-all>Include all</button>
+        </div>
+        <ul class="excluded-list">
+            {% for point in results.excluded_points %}
+                <li class="excluded-row">
+                    <span class="excluded-point">
+                        <span class="excluded-unit">{{ point.unit }}</span>
+                        <span class="muted">Day {{ point.day|num }}</span>
+                    </span>
+                    <label class="note-field">
+                        <span class="visually-hidden">Note for unit {{ point.unit }} on day {{ point.day|num }}</span>
+                        <input type="text" maxlength="300" value="{{ point.note }}"
+                               placeholder="Add a note (optional), e.g. hemolyzed sample"
+                               data-note-unit="{{ point.unit }}" data-note-day="{{ point.day }}">
+                    </label>
+                    <button type="button" class="link-button" data-restore-unit="{{ point.unit }}" data-restore-day="{{ point.day }}"
+                            title="Include unit {{ point.unit }} on day {{ point.day|num }} again">
+                        Include
+                    </button>
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
