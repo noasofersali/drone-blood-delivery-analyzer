@@ -1,0 +1,11 @@
+source,day,hemolysis_mean,hemolysis_low,hemolysis_high
+Series A,0,0.081,,
+Series A,1,0.099,,
+Series A,7,0.177,,
+Series A,14,0.231,,
+Series A,21,0.269,,
+Series A,28,0.297,,
+Series A,35,0.327,,
+Series A,42,0.359,,
+Series B,0,0.10,,
+Series B,42,0.553,,

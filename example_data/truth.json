@@ -1,0 +1,83 @@
+{
+ "F01": {
+  "drop_height": 150.0,
+  "release": 120.0,
+  "opening": 126.0,
+  "impact": 132.84621587089782,
+  "descent_speed": 4.835811393211454,
+  "impact_speed": 4.83581139321895,
+  "impact_g": 62.42904038523821,
+  "impact_duration": 0.012407431787793752,
+  "opening_g": 11.694770861838025,
+  "p0": 98727.74566348999,
+  "settings": {
+   "height": 150.0,
+   "diameter": 1.3,
+   "t_open": 6.0,
+   "stop_distance": 0.03,
+   "t_fill": 0.12
+  }
+ },
+ "F02": {
+  "drop_height": 200.0,
+  "release": 120.0,
+  "opening": 127.0,
+  "impact": 137.69790124316438,
+  "descent_speed": 5.224902800225219,
+  "impact_speed": 5.2249028002252205,
+  "impact_g": 87.45519819118957,
+  "impact_duration": 0.009569556011232352,
+  "opening_g": 12.088462274755356,
+  "p0": 98909.06613483006,
+  "settings": {
+   "height": 200.0,
+   "diameter": 1.2,
+   "t_open": 7.0,
+   "stop_distance": 0.025,
+   "t_fill": 0.1
+  }
+ },
+ "F03": {
+  "drop_height": 250.0,
+  "release": 120.0,
+  "opening": 127.5,
+  "impact": 148.01744380906518,
+  "descent_speed": 4.499912957093863,
+  "impact_speed": 4.499912957093865,
+  "impact_g": 46.33502352179777,
+  "impact_duration": 0.015555856450433973,
+  "opening_g": 11.572926703324596,
+  "p0": 99244.03822565207,
+  "settings": {
+   "height": 250.0,
+   "diameter": 1.4,
+   "t_open": 7.5,
+   "stop_distance": 0.035,
+   "t_fill": 0.15
+  }
+ },
+ "hemolysis": {
+  "curve": {
+   "a": 0.09,
+   "b": 0.33,
+   "tau": 24.0
+  },
+  "excess": {
+   "control": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drone": [
+    0.02,
+    0.05,
+    0.08
+   ],
+   "drone + parachute": [
+    0.03,
+    0.1,
+    0.15
+   ]
+  }
+ }
+}

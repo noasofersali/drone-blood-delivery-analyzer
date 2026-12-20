@@ -1,0 +1,4 @@
+fetched_at,source,flight_id,point,lat,lon,time,temperature_c,wind_speed_ms,wind_dir_deg,gust_ms,precip_mm,pressure_pa,wind_height_m
+2026-11-20 08:12,archive,F01,drop,31.0000,34.9000,2026-11-03 09:00,13.2,3.1,300,5.0,0.0,99080,100
+2026-11-20 08:12,archive,F02,drop,31.0000,34.9000,2026-11-03 11:00,15.8,4.6,310,7.2,0.0,99010,100
+2026-11-20 08:13,archive,F03,drop,31.0000,34.9000,2026-11-17 10:00,12.4,2.4,285,4.1,0.0,99160,100
