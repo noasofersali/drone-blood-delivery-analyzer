@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone Blood Delivery Analyzer — mockup</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9;--surface:#fff;--surface-muted:#f1f3f6;--border:#e3e6eb;--text:#1f2328;--muted:#6b7280;
+  --accent:#4f6bed;--accent-soft:#eef1fe;--success:#1f8a5b;--success-soft:#e6f5ee;--danger:#c0392b;--danger-soft:#fdecea;
+  --warn:#b7791f;--warn-soft:#fdf4e3;
+  --g1:#4f6bed;--g2:#e0726b;--g3:#2fa58a;--g4:#9b6fd6;--g5:#e0a43a;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--radius:14px;--radius-s:8px;
+  --shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--surface:#171a21;--surface-muted:#1e222b;--border:#2a2f3a;--text:#e6e8ec;--muted:#9aa3b2;
+  --accent:#7b91ff;--accent-soft:#1f2640;--success:#4cc38a;--success-soft:#16291f;--danger:#ff7b6e;--danger-soft:#331b19;
+  --warn:#e8b04a;--warn-soft:#2e2614;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25);}}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);font-size:15px;line-height:1.55;color:var(--text);background:var(--bg)}
+header{background:var(--surface);border-bottom:1px solid var(--border)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+.top{display:flex;align-items:baseline;gap:14px;padding:18px 0 6px}
+h1{font-size:1.45rem;margin:0;letter-spacing:-.01em}
+.mock{font-size:.75rem;background:var(--warn-soft);color:var(--warn);padding:2px 8px;border-radius:99px;font-weight:600}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav button .step{display:block;font-size:.7rem;font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
+main{padding:28px 0 60px}
+.tab{display:none}.tab.on{display:block}
+.intro{color:var(--muted);margin:0 0 18px;max-width:820px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.side{grid-template-columns:300px minmax(0,1fr)}
+@media(max-width:900px){.g4,.g3,.g2,.side{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
+.card h3{font-size:.95rem;margin:0 0 6px}
+.stat .lab{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat .val{font-size:1.5rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.stat .sub{font-size:.8rem;color:var(--muted)}
+.stat .badge{margin-top:6px}
+.badge{display:inline-block;font-size:.74rem;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.ok{background:var(--success-soft);color:var(--success)}.bad{background:var(--danger-soft);color:var(--danger)}.warn{background:var(--warn-soft);color:var(--warn)}
+.plot{width:100%;height:360px}.plot.tall{height:420px}.plot.short{height:300px}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.over{color:var(--danger);font-weight:600}
+tr.sel td{background:var(--accent-soft)}
+.scroll{overflow-x:auto}
+label{display:block;font-size:.82rem;color:var(--muted);margin:10px 0 2px}
+label b{color:var(--text);float:right}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=text],input[type=date],select{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:var(--radius-s);background:var(--surface-muted);color:var(--text);font:inherit}
+.btn{display:inline-block;margin-top:12px;background:var(--accent);color:#fff;border:0;border-radius:var(--radius-s);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+.btn.ghost{background:var(--accent-soft);color:var(--accent)}
+.file{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px dashed var(--border);border-radius:var(--radius-s);margin-top:6px;font-size:.85rem}
+.file span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:.82rem;color:var(--muted);margin:2px 0 8px}
+.note.after{margin:8px 0 0}
+.assume{font-size:.82rem;background:var(--surface-muted);border-radius:var(--radius-s);padding:10px 12px;color:var(--muted)}
+.mt{margin-top:16px}
+.rule td:first-child{width:26px;font-weight:700}
+.rule td.pass{color:var(--success)}.rule td.fail{color:var(--danger)}
+.verdict{font-size:.95rem;padding:5px 14px}
+.seg{display:flex;gap:16px;margin-top:2px}.seg label{display:flex;gap:6px;align-items:center;margin:0;color:var(--text);font-size:.88rem;cursor:pointer}
+#p5a{cursor:crosshair}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>Drone Blood Delivery Analyzer</h1><span class="mock">Mockup · made-up data, except the live weather</span></div>
+  <nav id="nav">
+    <button data-t="t1" class="on"><span class="step">Results</span>1 · Hemolysis</button>
+    <button data-t="t2"><span class="step">Explain</span>2 · Storage &amp; transport effect</button>
+    <button data-t="t3"><span class="step">Measure</span>3 · Flight analysis</button>
+    <button data-t="t4"><span class="step">Predict</span>4 · Drop simulator</button>
+    <button data-t="t5"><span class="step">Plan</span>5 · Weather &amp; route</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<!-- ============ TAB 1 ============ -->
+<section class="tab on" id="t1">
+  <p class="intro">Your existing day06 app, unchanged: upload a hemolysis CSV, see ANOVA per day, click points to exclude them with a note.</p>
+  <div class="grid g4">
+    <div class="card stat"><div class="lab">File</div><div class="val" style="font-size:1.05rem">example_hemolysis.csv</div><div class="sub">24 units · 3 groups · 3 days</div></div>
+    <div class="card stat"><div class="lab">Day 0</div><div class="val">p = 0.71</div><span class="badge ok">Not significant</span></div>
+    <div class="card stat"><div class="lab">Day 1</div><div class="val">p = 0.032</div><span class="badge bad">Significant</span></div>
+    <div class="card stat"><div class="lab">Day 2</div><div class="val">p &lt; 0.001</div><span class="badge bad">Significant</span></div>
+  </div>
+  <div class="card mt"><h3>Hemolysis per unit over time (click a point to exclude it)</h3><div id="p1" class="plot tall"></div></div>
+</section>
+
+<!-- ============ TAB 2 ============ -->
+<section class="tab" id="t2">
+  <p class="intro">How much of the measured hemolysis is above what the unit's storage age alone would predict? The expected curve comes from published SAGM storage data; each unit is placed on it by its age.</p>
+  <div class="grid side">
+    <div class="card">
+      <h3>Inputs</h3>
+      <div class="file"><span>units_table.csv</span><span class="badge ok">24 units</span></div>
+      <div class="file"><span>literature_storage_curve.csv</span><span class="badge ok">2 series</span></div>
+      <label>Curve method</label>
+      <select><option>Fitted curve: a + b·(1 − e^(−d/τ))</option><option>Interpolation</option></select>
+      <label>Baseline</label>
+      <select><option>Literature curve</option><option>Control group</option></select>
+      <div class="assume mt">Fit: a = 0.09 %, b = 0.33 %, τ = 24 d, R² = 0.99<br>Literature comes from other labs — the control group is the fairer baseline.</div>
+    </div>
+    <div class="card"><h3>Expected storage curve and your units (day 2 values)</h3><div id="p2a" class="plot"></div></div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h3>Excess hemolysis (observed − expected), by group and day</h3><div id="p2b" class="plot"></div></div>
+    <div class="card"><h3>Excess hemolysis vs. impact peak g of the unit's flight</h3><div id="p2c" class="plot"></div>
+      <div class="note after" id="spear"></div></div>
+  </div>
+  <div class="card mt"><h3>Mean excess hemolysis ± SEM (one-sample t-test vs. 0)</h3>
+    <div class="scroll"><table id="t2tab"></table></div></div>
+</section>
+
+<!-- ============ TAB 3 ============ -->
+<section class="tab" id="t3">
+  <p class="intro">Flight F06. Pressure gives height and fall speed; acceleration gives forces. Phases are found automatically. Velocity is integrated only inside the short parachute-opening and impact windows.</p>
+  <div class="grid g4">
+    <div class="card stat"><div class="lab">Drop height</div><div class="val" id="c3h">–</div><div class="sub">from pressure (barometric formula)</div></div>
+    <div class="card stat"><div class="lab">Free fall → parachute</div><div class="val" id="c3v">–</div><div class="sub" id="c3vs"></div></div>
+    <div class="card stat"><div class="lab">Impact peak</div><div class="val" id="c3i">–</div><div class="sub" id="c3is"></div></div>
+    <div class="card stat"><div class="lab">Sensor cross-check</div><div class="val" id="c3x">–</div><div class="sub">Δv at impact (acceleration) vs. descent speed (pressure), m/s</div><div id="c3xb"></div></div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h3>Height and fall speed (from pressure), with flight phases</h3><div id="p3a" class="plot"></div></div>
+    <div class="card"><h3>Acceleration, whole window (click x, y, z in the legend to show axes)</h3><div id="p3b" class="plot"></div></div>
+  </div>
+  <div class="grid g3 mt">
+    <div class="card"><h3>Impact: acceleration per axis</h3><div id="p3c" class="plot short"></div></div>
+    <div class="card"><h3>Impact: velocity change (∫ a dt)</h3><div id="p3d" class="plot short"></div></div>
+    <div class="card"><h3>Impact: force (F = m · a, m = 3 kg)</h3><div id="p3e" class="plot short"></div></div>
+  </div>
+  <div class="card mt"><h3>All flights</h3>
+    <div class="note">Wind and air temperature at the drop time come from the weather log (Open-Meteo archive, Tab 5).</div>
+    <div class="scroll"><table id="t3tab"></table></div></div>
+</section>
+
+<!-- ============ TAB 4 ============ -->
+<section class="tab" id="t4">
+  <p class="intro">Physics model of the drop: m·dv/dt = m·g − ½·ρ·C<sub>d</sub>·A·v². Move the sliders — everything is recalculated live.</p>
+  <div class="grid side">
+    <div class="card">
+      <h3>Settings</h3>
+      <label>Drop height <b id="vh"></b></label><input type="range" id="sh" min="20" max="400" step="10" value="200">
+      <label>Payload mass <b id="vm"></b></label><input type="range" id="sm" min="0.5" max="10" step="0.5" value="3">
+      <label>Parachute diameter <b id="vd"></b></label><input type="range" id="sd" min="0" max="3" step="0.05" value="1.65">
+      <label>Parachute opens after <b id="vo"></b></label><input type="range" id="so" min="1" max="12" step="0.5" value="7">
+      <label>Stopping distance (packaging) <b id="vs"></b></label><input type="range" id="ss" min="0.5" max="10" step="0.1" value="2.8">
+      <button class="btn ghost" id="calib">Calibrate from flight F06</button>
+      <div class="note after" id="calibnote"></div>
+      <div class="assume mt">Vertical motion only · no wind or swinging · parachute fills in 0.08 s (set so the opening peak matches F06) · impact = one half-sine pulse · ρ = <span id="rho4">1.225</span> kg/m³</div>
+    </div>
+    <div>
+      <div class="grid g4">
+        <div class="card stat"><div class="lab">Fall time</div><div class="val" id="r1">–</div></div>
+        <div class="card stat"><div class="lab">Opening peak</div><div class="val" id="r2">–</div><div class="sub">measured F06: 13.6 g</div></div>
+        <div class="card stat"><div class="lab">Impact speed</div><div class="val" id="r3">–</div><div class="sub">measured F06: 3.8 m/s</div></div>
+        <div class="card stat"><div class="lab">Impact peak</div><div class="val" id="r4">–</div><div class="sub" id="r5"></div><div id="r6"></div></div>
+      </div>
+      <div class="card mt"><h3>Speed and height during the fall</h3><div id="p4a" class="plot"></div></div>
+    </div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h3>Impact peak g vs. drop height, one line per mass</h3>
+      <div class="note">Solid: parachute open before landing. Faded dotted: box lands before the parachute opens (failure case, estimate only).</div>
+      <div id="p4b" class="plot"></div></div>
+    <div class="card"><h3>Impact peak g vs. drop height: with and without parachute</h3>
+      <div class="note">Hover a point to see the impact speed and whether it is inside the calibrated range (up to 2× the measured 3.8 m/s).</div>
+      <div id="p4c" class="plot"></div></div>
+  </div>
+</section>
+
+<!-- ============ TAB 5 ============ -->
+<section class="tab" id="t5">
+  <p class="intro">Before the flight: choose the start and drop point, and the app downloads the hourly weather at both (Open-Meteo), flight time with wind, where the box may drift under the parachute, and whether the blood stays at 1–10 °C. Every weather download is saved to the weather log.</p>
+  <div class="grid side">
+    <div class="card">
+      <h3>Route</h3>
+      <label>A click on the map sets the</label>
+      <div class="seg"><label><input type="radio" name="wPick" value="D" checked> Drop point</label><label><input type="radio" name="wPick" value="S"> Start</label></div>
+      <label>Start (lat, lon)</label><input type="text" id="wStart" value="31.2520, 34.7915">
+      <label>Drop point (lat, lon)</label><input type="text" id="wEnd" value="31.1890, 34.6420">
+      <label>Date</label><input type="date" id="wDate">
+      <label>Take-off hour</label><select id="wHour"></select>
+      <label>Flight height</label><input type="text" value="120 m">
+      <button class="btn" id="wCheck">Get weather</button>
+      <div class="note after" id="wSrc"></div>
+      <div class="mt"><table class="rule" id="wRules"></table></div>
+      <div class="mt" id="wVerdict"></div>
+      <div class="note after" id="wNext"></div>
+    </div>
+    <div>
+      <div class="grid g4">
+        <div class="card stat"><div class="lab">Distance</div><div class="val" id="w1">–</div><div class="sub" id="w1s"></div></div>
+        <div class="card stat"><div class="lab" id="w2l">Wind at 120 m (route mean)</div><div class="val" id="w2">–</div><div class="sub" id="w2s"></div></div>
+        <div class="card stat"><div class="lab">Flight time</div><div class="val" id="w3">–</div><div class="sub" id="w3s"></div></div>
+        <div class="card stat"><div class="lab">Parachute drift</div><div class="val" id="w4">–</div><div class="sub" id="w4s"></div></div>
+      </div>
+      <div class="grid g2 mt">
+        <div class="card"><h3>Route</h3><div id="p5a" class="plot"></div>
+          <div class="note after" id="wPickMsg">Loading the map…</div>
+          <div class="note after">Click the map to move the drop point (or the start, chosen on the left); the weather is downloaded again for the new point. Drag to move the map, scroll to zoom.</div></div>
+        <div class="card"><h3>Where the box may land</h3><div id="p5d" class="plot"></div>
+          <div class="note after">Drifts downwind under the parachute. Dashed: same distance in any direction, in case the wind turns.</div></div>
+      </div>
+      <div class="note after" id="wRho"></div>
+    </div>
+  </div>
+  <div class="grid g2 mt">
+    <div class="card"><h3>Wind and gusts through the day (stricter of the two points)</h3><div id="p5b" class="plot"></div></div>
+    <div class="card"><h3>Expected blood temperature in the box</h3><div id="p5c" class="plot"></div>
+      <div class="note after" id="wCool"></div></div>
+  </div>
+  <div class="card mt"><h3>Hourly forecast at both points (Open-Meteo)</h3>
+    <div class="note">Values: start / drop point. Red = above a limit. Highlighted row = take-off hour.</div>
+    <div class="scroll"><table id="wTable"></table></div></div>
+  <div class="card mt"><h3>Weather log</h3>
+    <div class="note">Every download is saved to <b>weather_log.csv</b> (plus the raw JSON), so the conditions of each plan and each real flight are kept. Past flights use the Open-Meteo archive.</div>
+    <div class="scroll"><table id="wLog"></table></div>
+    <button class="btn ghost" id="wSave">Save this forecast to the log</button></div>
+</section>
+</main>
+
+<script>
+/* ---------- theme and layout helpers ---------- */
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = () => ({g:[css('--g1'),css('--g2'),css('--g3'),css('--g4'),css('--g5')],text:css('--text'),muted:css('--muted'),
+  grid:css('--border'),danger:css('--danger'),ok:css('--success'),warn:css('--warn'),accent:css('--accent')});
+/* one layout for every chart: axis titles never cut (automargin), legend above the plot area, never on the data */
+function layout(x, y, extra={}){const c=C();
+  const ax=t=>({title:{text:t},gridcolor:c.grid,zeroline:false,automargin:true});
+  const base={margin:{l:20,r:20,t:10,b:20},paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',
+    font:{family:css('--font'),color:c.text,size:12},xaxis:ax(x),yaxis:ax(y),
+    legend:{orientation:'h',x:0,y:1.02,yanchor:'bottom'},hovermode:'closest'};
+  for(const k in extra){const v=extra[k];
+    if(['xaxis','yaxis','margin','legend'].includes(k))base[k]=Object.assign({},base[k],v,typeof v.title==='string'?{title:{text:v.title}}:{});
+    else if(k==='yaxis2')base[k]=Object.assign({overlaying:'y',side:'right',showgrid:false,zeroline:false,automargin:true},v,{title:{text:v.title}});
+    else base[k]=v;}
+  return base;}
+const cfg={displaylogo:false,responsive:true,scrollZoom:true};
+/* seeded random, so the made-up data is the same every time */
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+const gauss=()=>Math.sqrt(-2*Math.log(rnd()))*Math.cos(2*Math.PI*rnd());
+const range=(a,b,s)=>{const r=[];for(let v=a;v<=b+1e-9;v+=s)r.push(+v.toFixed(6));return r};
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const stdev=a=>{const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
+const fmt=(x,d=2)=>(x>=0?'+':'−')+Math.abs(x).toFixed(d);
+const G=9.80665;
+
+/* ---------- small statistics helpers (scipy does this in the real app) ---------- */
+function lgamma(z){const c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(z<0.5)return Math.log(Math.PI/Math.sin(Math.PI*z))-lgamma(1-z);z-=1;let x=c[0];for(let i=1;i<9;i++)x+=c[i]/(z+i);const t=z+7.5;
+  return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);}
+function pTwoSided(t,df){const k=Math.exp(lgamma((df+1)/2)-lgamma(df/2))/Math.sqrt(df*Math.PI),f=x=>k*Math.pow(1+x*x/df,-(df+1)/2);
+  const a=Math.abs(t),n=2000,h=a/n;let s=f(0)+f(a);for(let i=1;i<n;i++)s+=f(i*h)*(i%2?4:2);return Math.max(0,1-2*s*h/3);}
+const pTxt=p=>p<0.001?'p < 0.001':'p = '+p.toFixed(3);
+function ranks(a){const o=a.map((v,i)=>[v,i]).sort((x,y)=>x[0]-y[0]),r=Array(a.length);
+  for(let i=0;i<o.length;){let j=i;while(j+1<o.length&&o[j+1][0]===o[i][0])j++;for(let k=i;k<=j;k++)r[o[k][1]]=(i+j)/2+1;i=j+1}return r;}
+function spearman(x,y){const rx=ranks(x),ry=ranks(y),mx=mean(rx),my=mean(ry);let sxy=0,sxx=0,syy=0;
+  rx.forEach((v,i)=>{sxy+=(v-mx)*(ry[i]-my);sxx+=(v-mx)**2;syy+=(ry[i]-my)**2});const r=sxy/Math.sqrt(sxx*syy),n=x.length;
+  return{r,p:pTwoSided(r*Math.sqrt((n-2)/(1-r*r)),n-2)};}
+
+/* ---------- data: hemolysis ---------- */
+const H=d=>0.09+0.33*(1-Math.exp(-d/24));
+const groups=['Control','Drone','Drone + parachute drop'], extra=[[0,0.01,0.02],[0.02,0.06,0.09],[0.03,0.11,0.17]];
+const units=[];
+groups.forEach((g,gi)=>{for(let k=0;k<8;k++){const age=5+Math.round(rnd()*30);const flight=gi==0?null:['F04','F05','F06'][k%3],imp=flight?{F04:30.3,F05:44.2,F06:41.9}[flight]:0;
+  const vals=[0,1,2].map(d=>+(H(age+d)+extra[gi][d]+(flight&&d?0.004*(imp-39)*d:0)+0.02*gauss()).toFixed(3));
+  units.push({id:501+gi*8+k,g:gi,age,vals,flight})}});
+const excess=(u,d)=>u.vals[d]-H(u.age+d);
+
+function tab1(){const c=C();const tr=[];
+  units.forEach(u=>tr.push({x:[0,1,2].map(d=>d+(u.g-1)*0.12),y:u.vals,mode:'lines+markers',line:{color:c.g[u.g],width:1},marker:{size:6},opacity:.45,
+    showlegend:false,hovertemplate:`Unit ${u.id}<br>Day %{x:.0f}: %{y:.3f} %<extra></extra>`}));
+  groups.forEach((g,gi)=>{const m=[0,1,2].map(d=>mean(units.filter(u=>u.g==gi).map(u=>u.vals[d])));
+    tr.push({x:[0,1,2].map(d=>d+(gi-1)*0.12),y:m,mode:'lines+markers',name:g,line:{color:c.g[gi],width:4},marker:{size:11}})});
+  Plotly.newPlot('p1',tr,layout('Day after flight','Hemolysis (%)',{xaxis:{tickvals:[0,1,2]}}),cfg);}
+
+function tab2(){const c=C();const d=range(0,49,0.5);
+  const litA=[[0,.081],[1,.099],[7,.177],[14,.231],[21,.269],[28,.297],[35,.327],[42,.359]],litB=[[0,.10],[42,.553]];
+  const lo=d.map(x=>0.07+0.30*(1-Math.exp(-x/24))), hi=d.map(x=>0.10+0.47*(1-Math.exp(-x/24)));
+  const tr=[{x:d,y:hi,line:{width:0},showlegend:false,hoverinfo:'skip'},{x:d,y:lo,fill:'tonexty',fillcolor:'rgba(120,130,150,.18)',line:{width:0},name:'Literature range',hoverinfo:'skip'},
+    {x:d,y:d.map(H),name:'Expected (fit)',line:{color:c.muted,width:2.5}},
+    {x:litA.map(p=>p[0]),y:litA.map(p=>p[1]),mode:'markers',name:'Series A',marker:{symbol:'diamond',size:9,color:c.muted}},
+    {x:litB.map(p=>p[0]),y:litB.map(p=>p[1]),mode:'markers',name:'Series B',marker:{symbol:'square-open',size:9,color:c.muted,line:{width:2}}},
+    {x:[0,49],y:[.8,.8],mode:'lines',name:'EU limit 0.8 %',line:{color:c.danger,dash:'dash',width:1.5},hoverinfo:'skip'}];
+  groups.forEach((g,gi)=>{const us=units.filter(u=>u.g==gi);tr.push({x:us.map(u=>u.age+2),y:us.map(u=>u.vals[2]),mode:'markers',name:g,
+    marker:{size:9,color:c.g[gi],line:{width:1,color:'#fff'}},text:us.map(u=>'Unit '+u.id),hovertemplate:'%{text}<br>age %{x} d: %{y:.3f} %<extra></extra>'})});
+  Plotly.newPlot('p2a',tr,layout('Storage age (days)','Hemolysis (%)',{yaxis:{range:[0,.9]}}),cfg);
+  const tb=[];groups.forEach((g,gi)=>{const xs=[],ys=[];units.filter(u=>u.g==gi).forEach(u=>[0,1,2].forEach(dd=>{xs.push('Day '+dd);ys.push(excess(u,dd))}));
+    tb.push({type:'box',x:xs,y:ys,name:g,marker:{color:c.g[gi]},boxpoints:'all',jitter:.4,pointpos:0})});
+  Plotly.newPlot('p2b',tb,layout('','Excess hemolysis (%)',{boxmode:'group',shapes:[{type:'line',xref:'paper',x0:0,x1:1,y0:0,y1:0,line:{color:c.muted,width:1}}]}),cfg);
+  /* scatter vs. impact g of the flight (values from Tab 3's all-flights table) */
+  const fl=units.filter(u=>u.flight),ts=[];
+  [1,2].forEach(gi=>{const us=fl.filter(u=>u.g==gi);ts.push({x:us.map(u=>FLIGHTS[u.flight].impact+gauss()*.3),y:us.map(u=>excess(u,2)),
+    mode:'markers',name:groups[gi],marker:{size:9,color:c.g[gi]},text:us.map(u=>`Unit ${u.id} · ${u.flight} (${FLIGHTS[u.flight].impact} g)`),hovertemplate:'%{text}<br>excess %{y:.3f} %<extra></extra>'})});
+  Plotly.newPlot('p2c',ts,layout('Impact peak of the unit’s flight (g)','Excess hemolysis, day 2 (%)'),cfg);
+  const sp=spearman(fl.map(u=>FLIGHTS[u.flight].impact),fl.map(u=>excess(u,2)));
+  $('spear').innerHTML=`Spearman ρ = ${sp.r.toFixed(2)}, ${pTxt(sp.p)} (n = ${fl.length} units) · <span class="badge warn">only 3 flights — interpret with care</span>`;
+  /* table computed from the same data as the plots */
+  let h='<tr><th>Group</th><th>n</th><th>Day 0</th><th>Day 1</th><th>Day 2</th><th>Above 0.8 % (any day)</th></tr>';
+  groups.forEach((g,gi)=>{const us=units.filter(u=>u.g==gi);h+=`<tr><td>${g}</td><td class="num">${us.length}</td>`;
+    [0,1,2].forEach(dd=>{const e=us.map(u=>excess(u,dd)),m=mean(e),se=stdev(e)/Math.sqrt(e.length),p=pTwoSided(m/se,e.length-1);
+      h+=`<td class="num">${fmt(m,3)} ± ${se.toFixed(3)} ${p<0.05?`<span class="badge bad">${pTxt(p)}</span>`:''}</td>`});
+    h+=`<td class="num">${us.filter(u=>u.vals.some(v=>v>0.8)).length} / ${us.length}</td></tr>`});
+  $('t2tab').innerHTML=h;}
+
+/* ---------- physics: drop model (used by tabs 3, 4 and 5) ---------- */
+const FILL=0.08;                                     /* parachute fill time (s), set so the opening peak matches F06 */
+let RHO=1.225;                                       /* air density, replaced by the weather tab value */
+function simulate({h=200,m=3,D=1.65,tOpen=7,s=0.028,rho=RHO,boxCdA=0.1}){
+  const dt=0.002,CdAp=1.5*Math.PI*D*D/4;let t=0,v=0,y=h,openPeak=0,vOpen=0;const T=[0],V=[0],Y=[h];
+  while(y>0&&t<400){const fill=D>0?Math.min(Math.max((t-tOpen)/FILL,0),1):0;
+    const a=G-0.5*rho*(boxCdA+fill*CdAp)*v*v/m;v+=a*dt;y-=v*dt;t+=dt;
+    if(D>0&&t>tOpen-0.1)openPeak=Math.max(openPeak,-a/G);if(Math.abs(t-tOpen)<dt/2)vOpen=v;
+    if(Math.round(t/dt)%10==0){T.push(t);V.push(v);Y.push(Math.max(y,0))}}
+  const aPeak=Math.PI/2*v*v/(2*s);                  /* half-sine: peak = π/2 × mean deceleration */
+  return{T,V,Y,tFall:t,vImp:v,vOpen,gImp:aPeak/G,dur:2*s/v,F:m*aPeak,openPeak,opened:D>0&&t>=tOpen+FILL};}
+
+/* ---------- made-up flight results (F06 is generated below, F04/F05 typed as example rows) ---------- */
+const FLIGHTS={F04:{h:196,vDesc:4.1,open:11.2,impact:30.3,dv:4.6,shocks:3,wx:'F04'},
+               F05:{h:195,vDesc:4.4,open:12.9,impact:44.2,dv:5.9,shocks:7,wx:'F05'},
+               F06:{h:199,vDesc:3.8,open:13.6,impact:41.9,dv:4.4,shocks:4,wx:'F06'}};
+const WXLOG=[
+  {fetched:'2026-11-20 08:12',src:'archive',flight:'F04',time:'2026-11-03 09:40',T:13.2,W:3.1,dir:300,Gu:5.0,rain:0,P:99080},
+  {fetched:'2026-11-20 08:12',src:'archive',flight:'F05',time:'2026-11-03 11:15',T:15.8,W:4.6,dir:310,Gu:7.2,rain:0,P:99010},
+  {fetched:'2026-11-20 08:13',src:'archive',flight:'F06',time:'2026-11-17 10:05',T:12.4,W:2.4,dir:285,Gu:4.1,rain:0,P:99160}];
+
+/* impact pulse of F06 (in g, per axis): main half-sine 41.9 g over 14.5 ms + two small rebounds */
+const IMP_DIR=[-27.5,-26.7,16.9];                    /* |(−27.5, −26.7, 16.9)| = 41.9 g */
+function impactShape(x){let k=0;
+  if(x>=0&&x<0.0145)k+=Math.sin(Math.PI*x/0.0145);
+  [[0.09,0.02,0.08],[0.2,0.02,0.035]].forEach(([o,w,s])=>{if(x>o&&x<o+w)k+=Math.sin(Math.PI*(x-o)/w)*s});
+  return IMP_DIR.map(a=>a*k);}
+const OPEN_DIR=[-6.3,-9.5,7.4];                      /* |…| = 13.6 g */
+function openShape(x){if(x<0||x>0.25)return[0,0,0];const k=Math.sin(Math.PI*x/0.25)**3*(1+0.25*Math.sin(80*x))/1.05;return OPEN_DIR.map(a=>a*k);}
+
+/* ---------- tab 3 ---------- */
+function tab3(){const c=C();const sim=simulate({h:199,m:3,D:1.65,tOpen:7});const t0=10,tOp=t0+7,tend=t0+sim.tFall;
+  /* pressure-based height/speed incl. hover before and ground after */
+  const t=[],hh=[],vv=[];for(let x=0;x<t0;x+=0.1){t.push(x);hh.push(199+gauss()*0.4);vv.push(gauss()*0.2)}
+  sim.T.forEach((x,i)=>{if(i%5==0){t.push(t0+x);hh.push(sim.Y[i]+gauss()*0.4);vv.push(sim.V[i]+gauss()*0.3)}});
+  for(let x=tend;x<=tend+12;x+=0.1){t.push(x);hh.push(gauss()*0.4);vv.push(gauss()*0.2)}
+  const band=(x0,x1,col)=>({type:'rect',xref:'x',yref:'paper',x0,x1,y0:0,y1:1,fillcolor:col,opacity:.12,line:{width:0},layer:'below'});
+  const sh=[band(0,t0,c.muted),band(t0,tOp,c.danger),band(tOp,tOp+0.6,c.warn),band(tOp+0.6,tend,c.accent),band(tend,tend+12,c.ok)];
+  /* phase names go in a row below the legend, outside the plot area */
+  const ann=[['Hover',t0/2],['Free fall',(t0+tOp)/2],['Parachute descent',(tOp+tend)/2],['Ground',tend+6]].map(([s,x])=>({x,y:1,yref:'paper',yanchor:'bottom',text:s,showarrow:false,font:{size:10,color:c.muted}}));
+  Plotly.newPlot('p3a',[{x:t,y:hh,name:'Height (m)',line:{color:c.accent}},{x:t,y:vv,name:'Fall speed (m/s)',yaxis:'y2',line:{color:c.g[1]}}],
+    layout('Time (s)','Height (m)',{shapes:sh,annotations:ann,margin:{t:30},legend:{y:1.1},yaxis2:{title:'Fall speed (m/s)'}}),cfg);
+  /* acceleration, whole window: coarse samples + fine samples around the two events, so the peaks are not missed */
+  const ts=new Set();for(let x=8;x<=tend+3;x+=0.01)ts.add(+x.toFixed(4));
+  for(let x=tOp-0.02;x<=tOp+0.3;x+=0.002)ts.add(+x.toFixed(4));for(let x=tend-0.02;x<=tend+0.25;x+=0.0005)ts.add(+x.toFixed(4));
+  const ta=[...ts].sort((a,b)=>a-b),ax=[],ay=[],az=[],am=[];
+  ta.forEach(x=>{const n=[gauss()*0.15,gauss()*0.15,gauss()*0.15],o=openShape(x-tOp),i=impactShape(x-tend),
+    vib=x>tOp+0.3&&x<tend?Math.sin(9*x)*0.4:0;const v=[0,1,2].map(k=>n[k]+o[k]+i[k]+(k==2?vib:0));
+    ax.push(v[0]);ay.push(v[1]);az.push(v[2]);am.push(Math.hypot(...v))});
+  Plotly.newPlot('p3b',[{x:ta,y:am,name:'|a|',line:{color:c.text,width:1}},{x:ta,y:ax,name:'x',line:{color:c.g[0],width:1},visible:'legendonly'},
+    {x:ta,y:ay,name:'y',line:{color:c.g[1],width:1},visible:'legendonly'},{x:ta,y:az,name:'z',line:{color:c.g[2],width:1},visible:'legendonly'},
+    {x:[tOp+0.12,tend],y:[13.6,41.9],mode:'markers+text',text:['Opening 13.6 g','Impact 41.9 g'],textposition:['middle right','middle left'],
+     marker:{size:8,color:c.danger},name:'Events',cliponaxis:false}],
+    layout('Time (s)','Acceleration (g)',{yaxis:{range:[-2,48]}}),cfg);
+  /* impact zoom, 4,000 Hz */
+  const dt=0.00025,tz=[],zx=[],zy=[],zz=[];for(let x=-0.02;x<=0.25;x+=dt){const v=impactShape(x);
+    tz.push(x*1000);zx.push(v[0]+gauss()*0.3);zy.push(v[1]+gauss()*0.3);zz.push(v[2]+gauss()*0.3)}
+  const cum=a=>{let v=0;return a.map((x,i)=>{if(i>0)v+=(a[i]+a[i-1])/2*G*dt;return v})};
+  const vx=cum(zx),vy=cum(zy),vz=cum(zz),vm=vx.map((_,i)=>Math.hypot(vx[i],vy[i],vz[i]));
+  Plotly.newPlot('p3c',[[zx,'x',0],[zy,'y',1],[zz,'z',2]].map(([d,n,i])=>({x:tz,y:d,name:n,line:{color:c.g[i],width:1.2}})),
+    layout('Time from impact (ms)','Acceleration (g)'),cfg);
+  Plotly.newPlot('p3d',[[vx,'x',0],[vy,'y',1],[vz,'z',2]].map(([d,n,i])=>({x:tz,y:d,name:n,line:{color:c.g[i],width:1.5}}))
+    .concat([{x:tz,y:vm,name:'|Δv|',line:{color:c.text,width:2.5}},
+      {x:[tz[0],tz[tz.length-1]],y:[sim.vImp,sim.vImp],mode:'lines',name:'from pressure',line:{color:c.danger,dash:'dot'}}]),
+    layout('Time from impact (ms)','Velocity change (m/s)'),cfg);
+  const F=tz.map((_,i)=>3*G*Math.hypot(zx[i],zy[i],zz[i]));
+  Plotly.newPlot('p3e',[{x:tz,y:F,name:'|F|',fill:'tozeroy',line:{color:c.g[1]}}],layout('Time from impact (ms)','Force (N)',{showlegend:false}),cfg);
+  /* cards: every number from the data drawn above */
+  const dv=vm[vm.length-1],peakG=Math.hypot(...IMP_DIR);let above=0;for(let x=0;x<0.0145;x+=0.00001)if(Math.hypot(...impactShape(x))>2)above+=0.00001;
+  const diff=Math.abs(dv-sim.vImp)/sim.vImp;
+  $('c3h').textContent='199 m';$('c3v').textContent=`${sim.vOpen.toFixed(0)} → ${sim.vImp.toFixed(1)} m/s`;$('c3vs').textContent='parachute opens 7.0 s after release';
+  $('c3i').textContent=peakG.toFixed(1)+' g';$('c3is').textContent=`pulse ${(above*1000).toFixed(0)} ms above 2 g · peak force ${Math.round(3*G*peakG).toLocaleString()} N`;
+  $('c3x').textContent=`${dv.toFixed(1)} vs ${sim.vImp.toFixed(1)}`;
+  $('c3xb').innerHTML=`<span class="badge ${diff<=0.3?'ok':'warn'}">${(diff*100).toFixed(0)} % apart ${diff<=0.3?'· within 30 %':'· check'}</span>`;
+  FLIGHTS.F06.dv=+dv.toFixed(1);FLIGHTS.F06.vDesc=+sim.vImp.toFixed(1);
+  let h='<tr><th>Flight</th><th>Drop height</th><th>Descent speed</th><th>Opening peak</th><th>Impact peak</th><th>Impact Δv</th><th>Impulse</th><th>Shocks &gt; 10 g</th><th>Check</th><th>Wind at drop</th><th>Air temp.</th></tr>';
+  Object.entries(FLIGHTS).forEach(([id,f])=>{const d=Math.abs(f.dv-f.vDesc)/f.vDesc,w=WXLOG.find(r=>r.flight==f.wx);
+    h+=`<tr><td>${id}</td><td class="num">${f.h} m</td><td class="num">${f.vDesc.toFixed(1)} m/s</td><td class="num">${f.open} g</td><td class="num">${f.impact} g</td><td class="num">${f.dv.toFixed(1)} m/s</td>
+      <td class="num">${(3*f.dv).toFixed(1)} N·s</td><td class="num">${f.shocks}</td><td><span class="badge ${d<=0.3?'ok':'warn'}">${d<=0.3?'✓':'!'} ${(d*100).toFixed(0)} %</span></td>
+      <td class="num">${w.W} m/s (gusts ${w.Gu})</td><td class="num">${w.T} °C</td></tr>`});
+  $('t3tab').innerHTML=h;}
+
+/* ---------- tab 4 ---------- */
+const CAL_V=3.8;                                     /* parachute descent speed measured in flight F06 (m/s) */
+function tab4(){const c=C();const [sh,sm,sd,so,ss,vh,vm,vd,vo,vs,r1,r2,r3,r4,r5,r6]=['sh','sm','sd','so','ss','vh','vm','vd','vo','vs','r1','r2','r3','r4','r5','r6'].map($);
+  const p={h:+sh.value,m:+sm.value,D:+sd.value,tOpen:+so.value,s:+ss.value/100};
+  vh.textContent=p.h+' m';vm.textContent=p.m.toFixed(1)+' kg';vd.textContent=p.D?p.D.toFixed(2)+' m':'none';vo.textContent=p.tOpen.toFixed(1)+' s';vs.textContent=(p.s*100).toFixed(1)+' cm';
+  $('rho4').textContent=RHO.toFixed(3);
+  const r=simulate(p),meas=simulate({h:199,m:3,D:1.65,tOpen:7});
+  r1.textContent=r.tFall.toFixed(1)+' s';r2.textContent=p.D&&r.tFall>p.tOpen?r.openPeak.toFixed(1)+' g':'–';
+  r3.textContent=r.vImp.toFixed(1)+' m/s';r4.textContent=r.gImp.toFixed(0)+' g';
+  r5.textContent=`pulse ${(r.dur*1000).toFixed(0)} ms · ${Math.round(r.F).toLocaleString()} N`;
+  r6.innerHTML=!r.opened?'<span class="badge bad">Parachute not open in time</span>':r.vImp>2*CAL_V?'<span class="badge warn">Outside calibrated range</span>':'<span class="badge ok">In calibrated range</span>';
+  Plotly.react('p4a',[{x:r.T,y:r.V,name:'Speed (m/s)',line:{color:c.g[1],width:2.5}},{x:r.T,y:r.Y,name:'Height (m)',yaxis:'y2',line:{color:c.accent,width:2.5}},
+    {x:meas.T.filter((_,i)=>i%6==0),y:meas.V.filter((_,i)=>i%6==0).map(v=>v+gauss()*.3),name:'Speed, measured F06',mode:'lines',line:{color:c.muted,dash:'dot'}}],
+    layout('Time after release (s)','Speed (m/s)',{yaxis2:{title:'Height (m)'}}),cfg);
+  const hs=range(10,400,10);
+  /* split one curve into "parachute open" (solid) and "landed before it opened" (dotted, faded) */
+  function split(sims,name,color,group){
+    const ok=sims.map(s=>s.opened?s.gImp:null);
+    const bad=sims.map((s,i)=>!s.opened||(i>0&&!sims[i-1].opened)?s.gImp:null);   /* dotted part also takes the first "open" point, so they join */
+    const hov=sims.map(s=>`${s.opened?'Parachute open':'Landed before parachute opened'}<br>impact ${s.vImp.toFixed(1)} m/s${s.opened&&s.vImp<=2*CAL_V?'':' · <b>outside calibrated range</b>'}`);
+    return[{x:hs,y:ok,name,legendgroup:group,line:{color,width:2.5},text:hov,hovertemplate:'%{x} m: %{y:.0f} g<br>%{text}<extra>'+name+'</extra>'},
+      {x:hs,y:bad,name,legendgroup:group,showlegend:false,opacity:.45,line:{color,width:1.5,dash:'dot'},text:hov,hovertemplate:'%{x} m: %{y:.0f} g<br>%{text}<extra>'+name+'</extra>'}];}
+  const ticks=[1,10,100,1000,10000];
+  const lay={yaxis:{type:'log',title:'Impact peak (g, log scale)',range:[0.5,4.1],tickvals:ticks,ticktext:ticks.map(v=>v.toLocaleString())}};
+  Plotly.react('p4b',[1,3,5,8].flatMap((m,i)=>split(hs.map(h=>simulate({...p,h,m})),m+' kg',c.g[i],'m'+m)),layout('Drop height (m)','',lay),cfg);
+  Plotly.react('p4c',split(hs.map(h=>simulate({...p,h})),'With parachute',c.g[2],'w').concat(
+    [{x:hs,y:hs.map(h=>simulate({...p,h,D:0}).gImp),name:'No parachute',opacity:.45,line:{color:c.g[1],width:1.5,dash:'dot'},hovertemplate:'%{x} m: %{y:.0f} g<br>outside calibrated range<extra>No parachute</extra>'}]),
+    layout('Drop height (m)','',lay),cfg);}
+['sh','sm','sd','so','ss'].forEach(id=>$(id).addEventListener('input',tab4));
+$('calib').addEventListener('click',()=>{$('sd').value=1.65;$('so').value=7;$('ss').value=2.8;$('sm').value=3;tab4();
+  $('calibnote').textContent='Calibrated from F06: parachute C_d·A = 3.21 m² (gives 3.8 m/s), stopping distance 2.8 cm (gives 41.9 g), fill time 0.08 s (gives 13.6 g).';});
+
+/* ---------- tab 5: weather from Open-Meteo for the chosen points (example data only if offline) ---------- */
+const LIM={wind:10,gust:12,rain:0,tMin:-10,tMax:45,airspeed:15,endurance:30,reserve:0.7};
+function exampleHour(pt,h){const e=pt=='D';const W=(4+4.2*Math.exp(-(((h-10)/3.5)**2)))*(e?1.08:1);
+  return{T:+(9+8*Math.exp(-(((h-13)/5)**2))+(e?0.8:0)).toFixed(1),W:+W.toFixed(1),dir:e?322:318,
+    Gu:+(1.45*W+1.5*Math.exp(-(((h-11)/2)**2))).toFixed(1),rain:(h==16||h==17)&&!e?0.3:0,P:e?99150:98900};}
+const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
+let WX=null;                                         /* {S:[24 hours], D:[24 hours], src, fetched, date, hz} */
+const forecast=(pt,h)=>WX[pt][h];
+const localISO=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
+const nowStr=()=>{const d=new Date();return localISO(d)+' '+d.toTimeString().slice(0,5)};
+$('wDate').value=localISO(new Date(Date.now()+2*864e5));
+/* one point, one day: hourly values in SI units; wind at flight height, or estimated from 10 m with the power law */
+async function fetchPoint([lat,lon],date,past){
+  const hz=past?100:120,vars=['temperature_2m','wind_speed_10m','wind_direction_10m',`wind_speed_${hz}m`,`wind_direction_${hz}m`,'wind_gusts_10m','precipitation','surface_pressure'];
+  const base=past?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast';
+  const r=await fetch(`${base}?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&hourly=${vars.join(',')}&wind_speed_unit=ms&timezone=auto&start_date=${date}&end_date=${date}`);
+  const j=await r.json();if(!r.ok||j.error)throw new Error(j.reason||('HTTP '+r.status));
+  const H=j.hourly;if(H.temperature_2m.every(v=>v==null))throw new Error('no data for this date yet');
+  return{elev:j.elevation,hz,hours:H.time.map((_,i)=>{let W=H[`wind_speed_${hz}m`][i],dir=H[`wind_direction_${hz}m`][i],est=false;
+    if(W==null){W=H.wind_speed_10m[i]*(hz/10)**0.14;dir=H.wind_direction_10m[i];est=true}
+    return{T:H.temperature_2m[i],W:+W.toFixed(1),dir:Math.round(dir),Gu:H.wind_gusts_10m[i],rain:H.precipitation[i],P:Math.round(H.surface_pressure[i]*100),est}})};}
+async function getWeather(){const s=parse($('wStart').value),e=parse($('wEnd').value),date=$('wDate').value;
+  if(s.length!=2||e.length!=2||[...s,...e].some(isNaN)){$('wSrc').innerHTML='<span class="badge bad">Type positions as: lat, lon</span>';return}
+  const days=Math.round((new Date(date)-new Date(localISO(new Date())))/864e5);
+  if(days>15){$('wSrc').innerHTML='<span class="badge warn">The forecast only goes 16 days ahead</span>';return}
+  const past=days<-60;                               /* forecast service keeps about 3 months; older dates come from the archive */
+  $('wSrc').textContent='Downloading the weather from Open-Meteo…';
+  try{const [S,D]=await Promise.all([fetchPoint(s,date,past),fetchPoint(e,date,past)]);
+    WX={S:S.hours,D:D.hours,src:past?'archive':'forecast',fetched:nowStr(),date,hz:S.hz,pos:e};
+    const est=S.hours.some(x=>x.est)||D.hours.some(x=>x.est);
+    $('wSrc').innerHTML=`<span class="badge ok">Live ${WX.src} · Open-Meteo</span> downloaded ${WX.fetched.slice(11)}. Ground height: start ${S.elev} m, drop point ${D.elev} m.${est?` Wind at ${WX.hz} m estimated from 10 m.`:''}`;
+  }catch(err){WX={S:range(0,23,1).map(h=>exampleHour('S',h)),D:range(0,23,1).map(h=>exampleHour('D',h)),src:'example',fetched:nowStr(),date,hz:120,pos:e};
+    $('wSrc').innerHTML=`<span class="badge warn">Could not reach Open-Meteo (${err.message}) — showing example data</span>`}
+  tab5();if(drawn.t4)tab4();}
+function haversine([a1,o1],[a2,o2]){return 2*6371*Math.asin(Math.sqrt(Math.sin(rad(a2-a1)/2)**2+Math.cos(rad(a1))*Math.cos(rad(a2))*Math.sin(rad(o2-o1)/2)**2))}
+function bearing([a1,o1],[a2,o2]){return(deg(Math.atan2(Math.sin(rad(o2-o1))*Math.cos(rad(a2)),Math.cos(rad(a1))*Math.sin(rad(a2))-Math.sin(rad(a1))*Math.cos(rad(a2))*Math.cos(rad(o2-o1))))+360)%360}
+const parse=s=>s.split(',').map(Number);
+/* everything for one take-off hour, from the same numbers the charts and table use */
+function plan(h){const s=parse($('wStart').value),e=parse($('wEnd').value),S=forecast('S',h),D=forecast('D',h);
+  const dist=haversine(s,e),brg=bearing(s,e);
+  const u=-(S.W*Math.sin(rad(S.dir))+D.W*Math.sin(rad(D.dir)))/2,v=-(S.W*Math.cos(rad(S.dir))+D.W*Math.cos(rad(D.dir)))/2;   /* vector mean of the two winds */
+  const W=Math.hypot(u,v),dir=(deg(Math.atan2(-u,-v))+360)%360;
+  const head=W*Math.cos(rad(dir-brg)),cross=W*Math.sin(rad(dir-brg)),gs=LIM.airspeed-head,tMin=gs>0?dist*1000/gs/60:Infinity;
+  const wMax=Math.max(S.W,D.W),gMax=Math.max(S.Gu,D.Gu),rain=Math.max(S.rain,D.rain),Tair=(S.T+D.T)/2;
+  const rules=[['wind',wMax<=LIM.wind,`Wind ${wMax.toFixed(1)} m/s ${wMax<=LIM.wind?'≤':'>'} ${LIM.wind}`],
+    ['gusts',gMax<=LIM.gust,`Gusts ${gMax.toFixed(1)} m/s ${gMax<=LIM.gust?'≤':'>'} ${LIM.gust}`],
+    ['rain',rain<=LIM.rain,`Rain ${rain} mm/h ${rain<=LIM.rain?'≤':'>'} ${LIM.rain}`],
+    ['temperature',Math.min(S.T,D.T)>=LIM.tMin&&Math.max(S.T,D.T)<=LIM.tMax,`Air ${S.T}–${D.T} °C, within ${LIM.tMin} to ${LIM.tMax}`],
+    ['reach',tMin<=LIM.endurance*LIM.reserve,`Flight ${tMin.toFixed(0)} min ${tMin<=LIM.endurance*LIM.reserve?'≤':'>'} ${LIM.endurance*LIM.reserve} min (70 % of battery)`]];
+  const vDesc=simulate({h:200,m:3,D:1.65,tOpen:7}).vImp,tDesc=200/vDesc,drift=D.W*tDesc;
+  const rho=D.P/(287.05*(D.T+273.15));
+  return{s,e,S,D,dist,brg,W,dir,head,cross,gs,tMin,rules,go:rules.every(r=>r[1]),fail:rules.filter(r=>!r[1]).map(r=>r[0]),tDesc,drift,rho,Tair};}
+function cooling(Tair,Tstart=4,k=60){const lim=Tair>10?10:Tair<1?1:null;
+  return{curve:t=>Tair+(Tstart-Tair)*Math.exp(-t/k),tLimit:lim==null?Infinity:-k*Math.log((lim-Tair)/(Tstart-Tair)),lim};}
+const HOURS=range(6,18,1);
+HOURS.forEach(h=>{const o=document.createElement('option');o.value=h;o.textContent=String(h).padStart(2,'0')+':00';if(h==10)o.selected=true;$('wHour').appendChild(o)});
+let LOG=WXLOG.slice();
+
+let mapKey='';
+function moveMarkers(){const st=parse($('wStart').value),e=parse($('wEnd').value);
+  try{Promise.resolve(Plotly.restyle('p5a',{lat:[[st[0],e[0]]],lon:[[st[1],e[1]]]})).catch(()=>{})}catch(err){}}
+/* the map object is created a moment after the plot: wait for it, then listen for clicks */
+function attachMapClick(tries=0){const gd=$('p5a'),fl=gd._fullLayout,m=fl&&fl.map&&fl.map._subplot&&fl.map._subplot.map;
+  if(!m){if(tries<100)setTimeout(()=>attachMapClick(tries+1),200);else $('wPickMsg').innerHTML='<span class="badge warn">Map not ready — type the position instead</span>';return}
+  if(m._dropClick)return;m._dropClick=true;
+  if('_clickTolerance' in m)m._clickTolerance=8;     /* a click that moves the mouse a little still counts */
+  m.on('click',ev=>{const pick=document.querySelector('input[name=wPick]:checked').value,v=`${ev.lngLat.lat.toFixed(4)}, ${ev.lngLat.lng.toFixed(4)}`;
+    $(pick=='D'?'wEnd':'wStart').value=v;moveMarkers();
+    $('wPickMsg').innerHTML=`<span class="badge ok">${pick=='D'?'Drop point':'Start'} set to ${v}</span> — downloading its weather…`;
+    getWeather().then(()=>{$('wPickMsg').innerHTML=`<span class="badge ok">${pick=='D'?'Drop point':'Start'} set to ${v}</span> — weather updated`});});
+  $('wPickMsg').textContent='Map ready: click to choose the '+(document.querySelector('input[name=wPick]:checked').value=='D'?'drop point.':'start.');}
+function tab5(){if(!WX){getWeather();return}
+  const c=C();const h=+$('wHour').value,P=plan(h);RHO=+P.rho.toFixed(3);
+  /* rules, verdict, next GO hour */
+  $('wRules').innerHTML=P.rules.map(([k,ok,t])=>`<tr><td class="${ok?'pass':'fail'}">${ok?'✓':'✗'}</td><td>${ok?t:'<b>'+t+'</b>'}</td></tr>`).join('');
+  $('wVerdict').innerHTML=P.go?'<span class="badge ok verdict">GO</span>':`<span class="badge bad verdict">NO-GO · ${P.fail.join(', ')}</span>`;
+  const nxt=HOURS.find(x=>x>h&&plan(x).go);$('wNext').textContent=P.go?'':nxt?`Next GO hour that day: ${nxt}:00`:'No GO hour later that day.';
+  /* cards */
+  $('w1').textContent=P.dist.toFixed(1)+' km';$('w1s').textContent=`bearing ${P.brg.toFixed(0)}°`;
+  $('w2l').textContent=`Wind at ${WX.hz} m (route mean)`;$('w2').textContent=P.W.toFixed(1)+' m/s';$('w2s').textContent=`from ${P.dir.toFixed(0)}° · ${P.head>=0?'headwind':'tailwind'} ${Math.abs(P.head).toFixed(1)}, crosswind ${Math.abs(P.cross).toFixed(1)}`;
+  $('w3').textContent=P.tMin.toFixed(0)+' min';$('w3s').textContent=`ground speed ${P.gs.toFixed(1)} m/s (air 15)`;
+  $('w4').textContent=P.drift.toFixed(0)+' m';$('w4s').textContent=`${P.tDesc.toFixed(0)} s under canopy, wind ${P.D.W} m/s`;
+  $('wRho').textContent=`Air density at the drop point: ρ = P / (R·T) = ${P.rho.toFixed(3)} kg/m³ → used by the Drop simulator.`;
+  /* map: route only (the drift area is too small to see at this zoom; it has its own chart) */
+  const key=$('wStart').value+'|'+$('wEnd').value;
+  if(!mapKey){mapKey=key;
+    Plotly.newPlot('p5a',[{type:'scattermap',lat:[P.s[0],P.e[0]],lon:[P.s[1],P.e[1]],mode:'lines+markers+text',text:['Start','Drop point'],textposition:'top right',
+      marker:{size:12,color:c.accent},line:{width:3,color:c.accent},name:'Route',hoverinfo:'text'}],
+      {map:{style:'carto-voyager',center:{lat:(P.s[0]+P.e[0])/2,lon:(P.s[1]+P.e[1])/2},zoom:9.9},margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'rgba(0,0,0,0)',showlegend:false},cfg);
+    attachMapClick();}
+  else if(key!==mapKey){mapKey=key;moveMarkers();}
+  /* wind through the day: limits and chosen hour are legend entries, no text on the plot */
+  const hrs=range(0,WX.S.length-1,1),wM=hrs.map(x=>Math.max(forecast('S',x).W,forecast('D',x).W)),gM=hrs.map(x=>Math.max(forecast('S',x).Gu,forecast('D',x).Gu));
+  const yTop=Math.max(16,Math.ceil(Math.max(...gM,...wM))+2);
+  Plotly.react('p5b',[{x:hrs,y:wM,name:'Wind',line:{color:c.accent,width:2.5}},{x:hrs,y:gM,name:'Gusts',line:{color:c.g[1],width:2.5}},
+    {x:[0,23],y:[LIM.wind,LIM.wind],mode:'lines',name:'Wind limit',line:{color:c.accent,dash:'dash',width:1}},
+    {x:[0,23],y:[LIM.gust,LIM.gust],mode:'lines',name:'Gust limit',line:{color:c.g[1],dash:'dash',width:1}},
+    {x:[h,h],y:[0,yTop],mode:'lines',name:'Take-off',line:{color:c.muted,width:1.5}}],
+    layout('Hour',`Speed (m/s), wind at ${WX.hz} m, gusts at 10 m`,{xaxis:{dtick:3,range:[-0.5,23.5]},yaxis:{range:[-0.8,yTop]}}),cfg);
+  /* blood temperature */
+  const co=cooling(P.Tair),tMax=Math.max(70,Math.ceil(Math.min(co.tLimit,200)/10)*10+10),tm=range(0,tMax,1);
+  const tr=[{x:[0,tMax,tMax,0,0],y:[1,1,10,10,1],mode:'lines',fill:'toself',fillcolor:'rgba(47,165,138,.12)',line:{width:0},name:'Allowed 1–10 °C',hoverinfo:'skip'},
+    {x:tm,y:tm.map(co.curve),name:'Blood temperature',line:{color:c.g[2],width:2.5}},
+    {x:[P.tMin,P.tMin],y:[0,14],mode:'lines',name:`Arrival (${P.tMin.toFixed(0)} min)`,line:{color:c.accent,dash:'dash'}}];
+  if(isFinite(co.tLimit))tr.push({x:[co.tLimit,co.tLimit],y:[0,14],mode:'lines',name:`Leaves range (${co.tLimit.toFixed(0)} min)`,line:{color:c.danger,dash:'dot'}});
+  Plotly.react('p5c',tr,layout('Minutes after take-off','Blood temperature (°C)',{yaxis:{range:[-0.7,14]}}),cfg);
+  const arrT=co.curve(P.tMin),okT=P.tMin<co.tLimit;
+  $('wCool').innerHTML=`Mean air ${P.Tair.toFixed(1)} °C, packed at 4 °C, box time constant 60 min. `+
+    (isFinite(co.tLimit)?`Blood reaches ${co.lim} °C after <b>${co.tLimit.toFixed(0)} min</b>; `:'Air is within 1–10 °C, so no limit; ')+
+    `arrival after ${P.tMin.toFixed(0)} min at ${arrT.toFixed(1)} °C <span class="badge ${okT?'ok':'bad'}">${okT?'OK':'Too warm'}</span>`;
+  /* hourly table, both points */
+  const f1=v=>(+v).toFixed(1);let t=`<tr><th>Hour</th><th>Air temp. (°C)</th><th>Wind at ${WX.hz} m (m/s)</th><th>Wind from</th><th>Gusts (m/s)</th><th>Rain (mm/h)</th><th>Pressure (hPa)</th></tr>`;
+  HOURS.forEach(x=>{const S=forecast('S',x),D=forecast('D',x),o=(v,l)=>v>l?' class="num over"':' class="num"';
+    t+=`<tr${x==h?' class="sel"':''}><td>${String(x).padStart(2,'0')}:00</td><td class="num">${f1(S.T)} / ${f1(D.T)}</td><td${o(Math.max(S.W,D.W),LIM.wind)}>${f1(S.W)} / ${f1(D.W)}</td>
+      <td class="num">${S.dir}° / ${D.dir}°</td><td${o(Math.max(S.Gu,D.Gu),LIM.gust)}>${f1(S.Gu)} / ${f1(D.Gu)}</td><td${o(Math.max(S.rain,D.rain),LIM.rain)}>${f1(S.rain)} / ${f1(D.rain)}</td><td class="num">${f1(S.P/100)} / ${f1(D.P/100)}</td></tr>`});
+  $('wTable').innerHTML=t;
+  /* drift around the drop point, in metres east / north */
+  const to=rad(P.D.dir+180),lx=P.drift*Math.sin(to),ly=P.drift*Math.cos(to),circ=range(0,360,5).map(a=>[P.drift*Math.sin(rad(a)),P.drift*Math.cos(rad(a))]);
+  const lim=Math.ceil(P.drift*1.25/100)*100;
+  Plotly.react('p5d',[{x:circ.map(p=>p[0]),y:circ.map(p=>p[1]),mode:'lines',name:'Any direction',line:{color:c.muted,dash:'dash',width:1}},
+    {x:[0,lx],y:[0,ly],mode:'lines',name:`Wind from ${P.D.dir}°`,line:{color:c.g[1],width:2}},
+    {x:[0],y:[0],mode:'markers',name:'Drop point',marker:{size:12,color:c.accent}},
+    {x:[lx],y:[ly],mode:'markers',name:'Expected landing',marker:{size:12,color:c.g[1],symbol:'x'}}],
+    layout('East (m)','North (m)',{xaxis:{range:[-lim,lim]},yaxis:{range:[-lim,lim],scaleanchor:'x'}}),cfg);
+  drawLog();}
+function drawLog(){let t='<tr><th>Saved at</th><th>Source</th><th>Flight / plan</th><th>Drop point</th><th>Time (local)</th><th>Air temp.</th><th>Wind</th><th>From</th><th>Gusts</th><th>Rain</th><th>Pressure</th></tr>';
+  LOG.forEach(r=>t+=`<tr><td class="num">${r.fetched}</td><td>${r.src}</td><td>${r.flight}</td><td class="num">${r.pos||'example'}</td><td class="num">${r.time}</td><td class="num">${r.T} °C</td><td class="num">${r.W} m/s</td><td class="num">${r.dir}°</td><td class="num">${r.Gu} m/s</td><td class="num">${r.rain} mm</td><td class="num">${r.P/100} hPa</td></tr>`);
+  $('wLog').innerHTML=t;}
+$('wHour').addEventListener('change',()=>{tab5();if(drawn.t4)tab4()});
+$('wCheck').addEventListener('click',()=>{getWeather().then(()=>{const e=parse($('wEnd').value),s=parse($('wStart').value);
+  if(drawn.t5)Promise.resolve(Plotly.relayout('p5a',{'map.center':{lat:(s[0]+e[0])/2,lon:(s[1]+e[1])/2}})).catch(()=>{});})});
+$('wDate').addEventListener('change',getWeather);
+$('wSave').addEventListener('click',()=>{const h=+$('wHour').value,D=forecast('D',h);
+  LOG.push({fetched:WX.fetched,src:WX.src,flight:'plan',pos:WX.pos.map(v=>v.toFixed(4)).join(', '),time:`${WX.date} ${String(h).padStart(2,'0')}:00`,T:D.T,W:D.W,dir:D.dir,Gu:D.Gu,rain:D.rain,P:D.P});drawLog();});
+
+/* ---------- tabs ---------- */
+const drawn={};const draw={t1:tab1,t2:tab2,t3:tab3,t4:tab4,t5:tab5};
+function show(id){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==id));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('on',s.id==id));
+  if(!drawn[id]){draw[id]();drawn[id]=1}else window.dispatchEvent(new Event('resize'));}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+show('t1');
+</script>
+</body>
+</html>
