@@ -1,0 +1,17 @@
+# Drone Blood Delivery Analyzer: Python packages
+#
+# Requires Python 3.10 or newer.
+#     pip install -r requirements.txt
+#     python app.py        then open http://127.0.0.1:5000
+#
+# The charts (Plotly.js) and the map tiles are loaded by the browser from the internet.
+# The weather tab downloads data from Open-Meteo with Python's built-in urllib.
+
+Flask>=3.0      # the web app
+pandas>=2.0     # reading CSV files, tables
+numpy>=1.26     # calculations
+scipy>=1.11     # statistics, curve fitting, ODE solver, filters, integration
+certifi         # certificate list for the weather download (HTTPS)
+
+# Only for the automated tests:  python -m pytest -v
+pytest>=8.0
