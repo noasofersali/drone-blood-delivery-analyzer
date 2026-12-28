@@ -88,10 +88,18 @@ def storage_charts(result, literature, band):
     for i, group in enumerate(groups):
         points = [p for p in link["points"] if p["group"] == group]
         if points:
-            scatter.append({"x": [p["impact_g"] for p in points], "y": [p["excess"] for p in points], "name": group,
-                            "color": f"group-{i + 1}", "mode": "markers", "size": 9, "jitter": 0.4,
-                            "text": [f"Unit {p['ID']} · {p['flight_id']}" for p in points],
+            scatter.append({"x": [p["impact_g"] for p in points], "y": [p["excess"] for p in points],
+                            "name": f"{group} (units)", "color": f"group-{i + 1}", "mode": "markers", "size": 7,
+                            "faded": True, "text": [f"Unit {p['ID']} · {p['flight_id']}" for p in points],
                             "hover": "%{text}<br>%{x:.1f} g · excess %{y:.3f} %"})
+    if link.get("flights"):
+        flights = link["flights"]
+        scatter.append({"x": [f["impact_g"] for f in flights], "y": [f["mean_excess"] for f in flights],
+                        "error": [f["sem"] if f["sem"] == f["sem"] else 0 for f in flights],
+                        "name": "Flight mean ± SEM (used for ρ)", "color": "text", "mode": "markers+lines",
+                        "size": 11, "symbol": "diamond", "width": 1, "dash": "dot",
+                        "text": [f"{f['flight_id']} · {f['n_units']} units" for f in flights],
+                        "hover": "%{text}<br>%{x:.1f} g · mean excess %{y:.3f} %"})
     return [
         {"id": "storage-curve", "traces": curve,
          "layout": {"x": "Storage age (days)", "y": "Hemolysis (%)", "yrange": [0, top]}},
@@ -139,16 +147,23 @@ def flight_charts(result):
             continue
         s = e["series"]
         ms = (s["t"] - e["start"]) * 1000
+        bands = None
+        if label == "impact":   # the part used for Δv, and rebounds merged into the window
+            bands = [{"x0": 0.0, "x1": (e["primary"]["end"] - e["start"]) * 1000, "color": "accent",
+                      "label": "primary pulse"}]
+            bands += [{"x0": (r["start"] - e["start"]) * 1000, "x1": (r["end"] - e["start"]) * 1000,
+                       "color": "warn", "label": "rebound"} for r in e["rebounds"] if r["merged"]]
         charts.append({"id": f"flight-{label}-accel", "traces": [
             {"x": ms, "y": s["a_g"][:, i], "name": n, "color": f"group-{i + 1}", "width": 1.2}
             for i, n in enumerate("xyz")],
-            "layout": {"x": f"Time from {label} window start (ms)", "y": "Acceleration (g)"}})
+            "layout": {"x": f"Time from {label} window start (ms)", "y": "Acceleration (g)", "bands": bands}})
         vel = [{"x": ms, "y": s["v"][:, i], "name": n, "color": f"group-{i + 1}", "width": 1.5} for i, n in enumerate("xyz")]
         vel.append({"x": ms, "y": s["v_mag"], "name": "|Δv|", "color": "text", "width": 2.5})
         if label == "impact" and result["descent_speed"] == result["descent_speed"]:
             vel.append(hline(result["descent_speed"], float(ms[0]), float(ms[-1]), "from pressure", "danger", "dot"))
         charts.append({"id": f"flight-{label}-velocity", "traces": vel,
-                       "layout": {"x": f"Time from {label} window start (ms)", "y": "Velocity change (m/s)"}})
+                       "layout": {"x": f"Time from {label} window start (ms)", "y": "Velocity change (m/s)",
+                                  "bands": bands}})
         charts.append({"id": f"flight-{label}-force", "traces": [
             {"x": ms, "y": s["force"], "name": "|F|", "color": "group-2", "fill": True}],
             "layout": {"x": f"Time from {label} window start (ms)", "y": f"Force (N), m = {result['mass']:g} kg",

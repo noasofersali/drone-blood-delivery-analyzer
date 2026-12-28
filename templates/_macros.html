@@ -16,6 +16,17 @@
     </article>
 {%- endmacro %}
 
+{% macro file_in_use(record, what="file") -%}
+    {% if record %}
+        <span class="file-in-use">In use: <strong>{{ record.name }}</strong>{% if record.tab %} · chosen in {{ record.tab }}{% endif %}.
+            Choose a {{ what }} only to replace it.</span>
+    {% endif %}
+{%- endmacro %}
+
+{% macro download(href, label="Download CSV") -%}
+    <a class="button button-secondary button-small" href="{{ href }}" download>⤓ {{ label }}</a>
+{%- endmacro %}
+
 {% macro error_box(error) -%}
     {% if error %}
         <div class="alert" role="alert"><strong>Something went wrong.</strong> {{ error }}</div>

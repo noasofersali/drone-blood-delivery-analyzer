@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chart, chart_data, stat, error_box %}
+{% from "_macros.html" import chart, chart_data, stat, error_box, file_in_use, download %}
 
 {% block content %}
 <section class="hero">
@@ -13,10 +13,12 @@
         <label class="field">
             <span class="field-label">Hemolysis file (as in Tab 1)</span>
             <input type="file" name="hemolysis" accept=".csv,text/csv">
+            {{ file_in_use(files[0]) }}
         </label>
         <label class="field">
             <span class="field-label">Units table (ID, storage age in days, flight ID)</span>
             <input type="file" name="units" accept=".csv,text/csv">
+            {{ file_in_use(files[1], "table") }}
         </label>
         <label class="field">
             <span class="field-label">Expected curve</span>
@@ -64,7 +66,8 @@
         {{ stat("Control group", results.control or "none found",
                 "the best baseline: same lab, same method" if results.control else "name a group 'control' to compare with it") }}
         {% set link = results.link %}
-        {{ stat("Excess vs. impact g (Spearman)", "ρ = " ~ (link.rho|num(2)), "p " ~ (link.p|pval) ~ " · " ~ link.n_flights ~ " flights",
+        {{ stat("Excess vs. impact g (Spearman, per flight)", "ρ = " ~ (link.rho|num(2)),
+                "p " ~ (link.p|pval) ~ " · " ~ link.n_flights ~ " flights (" ~ link.n_units ~ " units averaged)",
                 "warn" if link.warning) }}
     </div>
     {% if link.warning %}<p class="hint warn-text">{{ link.warning }}</p>{% endif %}
@@ -83,12 +86,18 @@
         </div>
         <div class="card">
             <h3>Excess hemolysis vs. impact peak of the flight</h3>
-            {% if link.points %}{{ chart("storage-link") }}{% else %}<p class="muted">{{ link.warning }}</p>{% endif %}
+            <p class="hint">Units on the same flight share one impact, so they are averaged first: ρ is computed on
+                one point per flight (diamonds). Faded dots are the single units, shown for spread only.
+                {% if link.p_method == "exact permutation" %}With few flights the p-value is exact (all possible
+                pairings of flights and means).{% endif %}</p>
+            {% if link.points %}{{ chart("storage-link") }}
+                <p class="card-actions">{{ download(url_for('storage_csv', table='flights'), "Per-flight means (CSV)") }}</p>
+            {% else %}<p class="muted">{{ link.warning }}</p>{% endif %}
         </div>
     </div>
 
     <div class="card">
-        <h3>Mean excess per group and day</h3>
+        <div class="card-header"><h3>Mean excess per group and day</h3>{{ download(url_for('storage_csv', table='groups')) }}</div>
         <div class="table-wrap">
             <table class="data-table">
                 <thead><tr><th>Group</th><th class="num">Day</th><th class="num">n</th><th class="num">Mean excess (%)</th>
@@ -109,6 +118,7 @@
 
     <details class="card">
         <summary><h3 class="inline">Every measurement ({{ results.table|length }})</h3></summary>
+        <p class="card-actions">{{ download(url_for('storage_csv', table='units'), "Every measurement (CSV)") }}</p>
         <div class="table-wrap">
             <table class="data-table">
                 <thead><tr><th>Unit</th><th>Group</th><th>Flight</th><th class="num">Day</th><th class="num">Age on that day (d)</th>

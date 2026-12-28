@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import chart, chart_data, stat, error_box, number_field %}
+{% from "_macros.html" import chart, chart_data, stat, error_box, number_field, download %}
 
 {% block content %}
 <section class="hero">
@@ -29,6 +29,10 @@
             <label class="field"><span class="field-label">Flight ID</span>
                 <input type="text" name="flight_id" value="{{ form.flight_id }}" placeholder="e.g. F04" maxlength="20"></label>
             <input type="hidden" name="upload_ids" value="{{ form.upload_ids }}">
+            <input type="hidden" name="upload_names" value="{{ form.upload_names }}">
+            {% if form.upload_ids and form.upload_names %}
+                <span class="file-in-use">In use: <strong>{{ form.upload_names }}</strong>. Choose files only to replace them.</span>
+            {% endif %}
             <button class="button" type="submit" name="source" value="upload">Analyze</button>
         </fieldset>
 
@@ -111,11 +115,25 @@
                     <thead><tr><th></th><th class="num">x</th><th class="num">y</th><th class="num">z</th><th class="num">total</th></tr></thead>
                     <tbody>
                         <tr><td>Peak (g)</td>{% for v in e.peak_axes_g %}<td class="num">{{ v|fixed(1) }}</td>{% endfor %}<td class="num"><strong>{{ e.peak_g|fixed(1) }}</strong></td></tr>
-                        <tr><td>Δv (m/s)</td>{% for v in e.dv_axes %}<td class="num">{{ v|fixed(2) }}</td>{% endfor %}<td class="num"><strong>{{ e.dv|fixed(2) }}</strong></td></tr>
+                        <tr><td>Δv (m/s){% if key == 'impact' %}, primary pulse{% endif %}</td>{% for v in e.dv_axes %}<td class="num">{{ v|fixed(2) }}</td>{% endfor %}<td class="num"><strong>{{ e.dv|fixed(2) }}</strong></td></tr>
+                        {% if key == 'impact' and e.dv_whole - e.dv > 0.005 %}
+                        <tr class="muted"><td>Δv over the whole window, with rebounds (m/s)</td><td></td><td></td><td></td><td class="num">{{ e.dv_whole|fixed(2) }}</td></tr>
+                        {% endif %}
                         <tr><td>Peak force (N) · impulse (N·s)</td><td></td><td></td><td></td><td class="num">{{ e.peak_force|fixed(0) }} · {{ e.impulse|fixed(1) }}</td></tr>
                     </tbody>
                 </table>
             </div>
+            {% if key == 'impact' %}
+                {% set merged = e.rebounds|selectattr('merged')|list %}
+                {% if e.rebounds %}
+                    <div class="alert {{ 'alert-warn' if merged else '' }}">
+                        {{ e.rebounds|length }} rebound{{ 's' if e.rebounds|length > 1 }} after the impact:
+                        {% for rb in e.rebounds %}+{{ (rb.delay * 1000)|fixed(0) }} ms, {{ rb.peak_g|fixed(1) }} g{{ ' (inside the impact window)' if rb.merged }}{{ '; ' if not loop.last }}{% endfor %}.
+                        {% if merged %}They are left out of Δv and impulse: counting them would give |Δv| {{ e.dv_whole|fixed(2) }} m/s
+                            (+{{ (e.rebound_dv_share * 100)|fixed(0) }} %).{% else %}They are separate events and are not in Δv.{% endif %}
+                    </div>
+                {% endif %}
+            {% endif %}
             <div class="chart-row-3">
                 {{ chart("flight-" ~ key ~ "-accel") }}
                 {{ chart("flight-" ~ key ~ "-velocity") }}
@@ -143,11 +161,11 @@
     </div>
 
     <div class="card">
-        <h3>All analysed flights</h3>
+        <div class="card-header"><h3>All analysed flights</h3>{{ download(url_for('flights_csv')) }}</div>
         <div class="table-wrap">
             <table class="data-table">
                 <thead><tr><th>Flight</th><th class="num">Height (m)</th><th class="num">Descent (m/s)</th><th class="num">Opening (g)</th>
-                    <th class="num">Impact (g)</th><th class="num">|Δv| (m/s)</th><th class="num">Impulse (N·s)</th><th class="num">Shocks &gt; 10 g</th>
+                    <th class="num">Impact (g)</th><th class="num">|Δv| (m/s)</th><th class="num">Impulse (N·s)</th><th class="num">Shocks &gt; 10 g</th><th class="num">Rebounds</th>
                     <th class="num">Sensors differ</th><th>Weather logged at</th><th class="num">Wind (m/s)</th>
                     <th class="num">From (°)</th><th class="num">Gusts (m/s)</th><th class="num">Air (°C)</th></tr></thead>
                 <tbody>
@@ -155,7 +173,7 @@
                     <tr class="{{ 'row-active' if f.flight == results.flight_id }}">
                         <td>{{ f.flight }}</td><td class="num">{{ f.drop_height|fixed(0) }}</td><td class="num">{{ f.descent_speed|fixed(2) }}</td>
                         <td class="num">{{ f.opening_g|fixed(1) }}</td><td class="num">{{ f.impact_g|fixed(1) }}</td><td class="num">{{ f.impact_dv|fixed(2) }}</td>
-                        <td class="num">{{ f.impulse|fixed(1) }}</td><td class="num">{{ f.shocks_10g }}</td>
+                        <td class="num">{{ f.impulse|fixed(1) }}</td><td class="num">{{ f.shocks_10g }}</td><td class="num">{{ f.rebounds }}</td>
                         <td class="num {{ 'cell-bad' if f.check_ok == false }}">{{ (f.difference * 100)|fixed(1) if f.difference is not none else '—' }} %</td>
                         {% if f.weather %}
                             <td class="nowrap">{{ f.weather.time }}</td><td class="num">{{ f.weather.wind_speed_ms }}</td>

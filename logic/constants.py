@@ -66,6 +66,8 @@ FLIGHT_DEFAULTS = {
     "threshold_g": 2.0,      # event threshold
     "merge_s": 0.05,         # crossings closer than this are one event
     "pad_s": 0.02,           # window padding before/after an event
+    "pulse_gap_s": 0.005,    # inside an event, dips below the threshold longer than this split it into pulses
+    "rebound_window_s": 0.5, # pulses/events up to this long after the impact peak are rebounds
     "quiet_s": 0.5,          # quiet period before the event for offset removal
     "p0_window_s": 10.0,     # last seconds of the recording used as ground pressure
     "speed_window_s": 1.0,   # sliding fit window for vertical speed

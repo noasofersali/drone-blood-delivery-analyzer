@@ -65,3 +65,28 @@ def test_too_few_flights_gives_a_warning():
     link = storage.flight_link(table, {"A": {"impact_g": 10}, "B": {"impact_g": 20}, "C": {"impact_g": 30}})
     assert link["rho"] == pytest.approx(1.0)
     assert "3 flights" in link["warning"]
+    # one point per flight, and with 3 flights the exact p is 2 of the 3! = 6 pairings (ρ = +1 or −1)
+    assert link["n_flights"] == 3
+    assert len(link["flights"]) == 3
+    assert link["p"] == pytest.approx(2 / 6)
+    assert link["p_method"] == "exact permutation"
+
+
+def test_units_of_one_flight_are_averaged_before_the_correlation():
+    # 3 flights × 2 units; by hand the flight means are 0.15, 0.325, 0.55
+    table = pd.DataFrame({"ID": range(6), "group": "g", "day": 2.0, "flight_id": list("AABBCC"),
+                          "excess": [0.1, 0.2, 0.3, 0.35, 0.5, 0.6]})
+    link = storage.flight_link(table, {"A": {"impact_g": 10}, "B": {"impact_g": 20}, "C": {"impact_g": 30}})
+    means = {f["flight_id"]: f["mean_excess"] for f in link["flights"]}
+    assert means == pytest.approx({"A": 0.15, "B": 0.325, "C": 0.55})
+    assert link["n_units"] == 6 and link["n_flights"] == 3
+    # unit-level Spearman would wrongly use n = 6 and give p < 0.05; per flight p stays 1/3
+    assert link["p"] > 0.3
+
+
+def test_exact_spearman_p_matches_counting_by_hand():
+    # 4 points in the same order: only the identical and the reversed pairing reach |ρ| = 1 → p = 2 / 4! = 1/12
+    rho, p, method = storage.spearman_test([1, 2, 3, 4], [5, 6, 7, 8])
+    assert rho == pytest.approx(1.0)
+    assert p == pytest.approx(2 / 24)
+    assert method == "exact permutation"

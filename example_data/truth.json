@@ -16,7 +16,8 @@
    "t_open": 6.0,
    "stop_distance": 0.03,
    "t_fill": 0.12
-  }
+  },
+  "close_rebound": null
  },
  "F02": {
   "drop_height": 200.0,
@@ -35,7 +36,8 @@
    "t_open": 7.0,
    "stop_distance": 0.025,
    "t_fill": 0.1
-  }
+  },
+  "close_rebound": null
  },
  "F03": {
   "drop_height": 250.0,
@@ -54,7 +56,12 @@
    "t_open": 7.5,
    "stop_distance": 0.035,
    "t_fill": 0.15
-  }
+  },
+  "close_rebound": [
+   0.035,
+   0.015,
+   0.15
+  ]
  },
  "hemolysis": {
   "curve": {

@@ -39,6 +39,7 @@
         if (spec.textposition) { trace.textposition = spec.textposition; trace.textfont = { color: css("--text"), size: 11 }; }
         if (spec.hover === "skip") trace.hoverinfo = "skip";
         else if (spec.hover) trace.hovertemplate = spec.hover + `<extra>${spec.name}</extra>`;
+        if (spec.error) trace.error_y = { type: "data", array: spec.error, color, thickness: 1.5, width: 6 };
         if (spec.fill) { trace.fill = "tozeroy"; trace.fillcolor = withAlpha(color, 0.2); }
         if (spec.band_shape) {   // closed polygon, e.g. the allowed temperature range
             Object.assign(trace, { fill: "toself", fillcolor: withAlpha(colorOf("ok"), 0.13), mode: "lines",

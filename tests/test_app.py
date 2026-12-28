@@ -75,3 +75,80 @@ def test_recalculate_without_a_point(client):
                            json={"upload_id": "example", "alpha": 0.05, "excluded_points": [["501", 1, "test"]]})
     assert response.status_code == 200
     assert "summary_html" in response.get_json()
+
+
+# ---------------------------------------------------------------------------
+# Files shared between tabs
+# ---------------------------------------------------------------------------
+def _hemolysis_csv():
+    from conftest import EXAMPLES
+    return (EXAMPLES / "hemolysis_example.csv").read_bytes()
+
+
+def test_file_uploaded_in_tab_1_is_used_in_tab_2_without_a_new_upload(client):
+    from conftest import EXAMPLES
+    client.post("/hemolysis", data={"alpha": "0.05", "file": (io.BytesIO(_hemolysis_csv()), "my_units.csv")},
+                content_type="multipart/form-data")
+    page = client.get("/storage")
+    assert b"my_units.csv" in page.data and b"chosen in Tab 1" in page.data
+    # only the units table is uploaded in Tab 2; the hemolysis file comes from Tab 1
+    response = client.post("/storage", data={"method": "fit", "units": (
+        io.BytesIO((EXAMPLES / "units_example.csv").read_bytes()), "units.csv")}, content_type="multipart/form-data")
+    assert b"Something went wrong" not in response.data
+    assert b"my_units.csv + units.csv" in response.data
+
+
+def test_tab_shows_results_again_when_you_come_back(client):
+    client.post("/flight", data={"source": "example", "example_flight": "F03"})
+    client.get("/drop")
+    page = client.get("/flight")
+    assert b"Flight F03" in page.data and b"chart-data" in page.data
+    client.post("/hemolysis", data={"example": "1", "alpha": "0.05"})
+    assert b"plot-data" in client.get("/hemolysis").data
+
+
+def test_tab_2_without_a_units_table_asks_for_it(client):
+    client.post("/hemolysis", data={"alpha": "0.05", "file": (io.BytesIO(_hemolysis_csv()), "mine.csv")},
+                content_type="multipart/form-data")
+    response = client.post("/storage", data={"method": "fit"}, content_type="multipart/form-data")
+    assert b"Please choose the units table" in response.data
+
+
+# ---------------------------------------------------------------------------
+# CSV downloads
+# ---------------------------------------------------------------------------
+def _csv(response):
+    import pandas as pd
+    assert response.status_code == 200 and response.mimetype == "text/csv"
+    assert "attachment" in response.headers["Content-Disposition"]
+    return pd.read_csv(io.StringIO(response.data.decode()))
+
+
+def test_tab_2_downloads(client):
+    client.post("/storage", data={"example": "1", "method": "fit"})
+    units = _csv(client.get("/storage/units.csv"))
+    assert len(units) == 24 * 3                                       # 24 units × 3 days
+    row = units.iloc[0]
+    assert row["excess_pct"] == pytest.approx(row["hemolysis_pct"] - row["expected_pct"], abs=1e-5)
+    groups = _csv(client.get("/storage/groups.csv"))
+    assert set(groups["group"]) == {"control", "drone", "drone + parachute"}
+    flights = _csv(client.get("/storage/flights.csv"))
+    assert list(flights["flight"]) == ["F03", "F01", "F02"]           # sorted by impact peak
+    assert flights["n_units"].sum() == 16
+
+
+def test_tab_2_download_before_analysis_explains(client):
+    response = client.get("/storage/units.csv")
+    assert response.status_code == 400 and b"Tab 2 first" in response.data
+
+
+def test_flights_download(client):
+    table = _csv(client.get("/flight/flights.csv"))
+    assert {"F01", "F02", "F03"} <= set(table["flight"])
+    assert "impact_dv_ms" in table and "wind_ms" in table
+
+
+def test_weather_download_has_every_hour(client):
+    table = _csv(client.get("/weather/hours.csv", query_string={"start": "31.25, 34.79", "drop": "31.35, 34.87"}))
+    assert list(table["hour"]) == list(range(24))
+    assert table["go"].dtype == bool

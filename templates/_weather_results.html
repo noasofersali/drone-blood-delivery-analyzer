@@ -1,5 +1,5 @@
 {# Replaced in place when a point, the date, the hour or a setting changes (static/js/weather.js). #}
-{% from "_macros.html" import chart, chart_data, stat %}
+{% from "_macros.html" import chart, chart_data, stat, download %}
 {% set p = results.plan %}
 {% set s_day = results.start_day %}
 {% set d_day = results.drop_day %}
@@ -79,7 +79,8 @@
     </div>
 
     <div class="card">
-        <h3>Hourly weather (start | drop point)</h3>
+        <div class="card-header"><h3>Hourly weather (start | drop point)</h3>
+            {{ download(url_for('weather_csv', **form), "Whole day with GO / NO-GO (CSV)") }}</div>
         <div class="table-wrap">
             <table class="data-table compact hourly">
                 <thead><tr><th>Hour</th><th class="num">Wind (m/s)</th><th class="num">From (°)</th><th class="num">Gusts at 10 m</th>

@@ -107,8 +107,27 @@ def find_events(t, magnitude, threshold, merge_s, pad_s):
     return [(t[g[0]] - pad_s, t[g[-1]] + pad_s) for g in groups]
 
 
+def split_pulses(t, magnitude, threshold, gap_s):
+    """Runs of |a| above the threshold inside one event; dips shorter than gap_s do not split a run.
+    Returns (start, end, peak_g, peak_time) for each pulse."""
+    above = np.flatnonzero(magnitude > threshold)
+    if above.size == 0:
+        return []
+    runs = np.split(above, np.flatnonzero(np.diff(t[above]) > gap_s) + 1)
+    pulses = []
+    for run in runs:
+        k = run[np.argmax(magnitude[run])]
+        pulses.append((float(t[run[0]]), float(t[run[-1]]), float(magnitude[k]), float(t[k])))
+    return pulses
+
+
 def event_metrics(accel, window, mass, settings):
-    """Peaks, duration, velocity change, force and impulse of one event."""
+    """Peaks, duration, velocity change, force and impulse of one event.
+
+    The event is also split into pulses. The primary pulse is the one with the highest peak; Δv is given
+    both for the whole window ("dv_whole") and up to the end of the primary pulse ("primary"), so a
+    rebound merged into the window does not add to the impact's Δv.
+    """
     t_all = accel["time"].to_numpy()
     xyz_all = accel[["x", "y", "z"]].to_numpy()
     quiet = (t_all >= window[0] - settings["quiet_s"]) & (t_all < window[0])
@@ -122,6 +141,18 @@ def event_metrics(accel, window, mass, settings):
     dv = v_axes[-1]
     peak_index = int(np.argmax(magnitude))
     dt = np.diff(t, prepend=t[0])
+
+    pulses = split_pulses(t, magnitude, settings["threshold_g"], settings["pulse_gap_s"])
+    main = max(range(len(pulses)), key=lambda i: pulses[i][2]) if pulses else None
+    primary_end = float(t[-1])
+    if main is not None:
+        primary_end = pulses[main][1] + settings["pad_s"]
+        if main + 1 < len(pulses):   # stop halfway to the next pulse at the latest
+            primary_end = min(primary_end, (pulses[main][1] + pulses[main + 1][0]) / 2)
+    k_end = max(int(np.searchsorted(t, primary_end, side="right")) - 1, 0)
+    dv_primary = v_axes[k_end]
+    others = [{"start": a, "end": b, "peak_g": g, "peak_time": tp, "delay": tp - t[peak_index]}
+              for i, (a, b, g, tp) in enumerate(pulses) if i != main]
     return {
         "start": float(t[0]), "end": float(t[-1]),
         "peak_time": float(t[peak_index]),
@@ -130,11 +161,37 @@ def event_metrics(accel, window, mass, settings):
         "duration": float(dt[magnitude > settings["threshold_g"]].sum()),
         "dv_axes": [float(x) for x in dv],
         "dv": float(np.linalg.norm(dv)),
+        "dv_whole": float(np.linalg.norm(dv)),
         "peak_force": float(mass * magnitude[peak_index] * G),
         "impulse": float(mass * np.linalg.norm(dv)),
+        "n_pulses": len(pulses),
+        "other_pulses": others,
+        "primary": {"start": float(t[0]), "end": float(t[k_end]),
+                    "dv_axes": [float(x) for x in dv_primary], "dv": float(np.linalg.norm(dv_primary)),
+                    "impulse": float(mass * np.linalg.norm(dv_primary))},
         "series": {"t": t, "a_g": a_g, "v": v_axes, "v_mag": np.linalg.norm(v_axes, axis=1),
                    "force": mass * magnitude * G},
     }
+
+
+def isolate_primary(event, later_events, rebound_window_s):
+    """The impact as its primary pulse only: Δv and impulse up to the end of the main pulse.
+
+    Rebounds are the other pulses after the peak inside the window, plus separate events that start within
+    rebound_window_s of the peak. They are listed (time after the peak, peak g) but not added to Δv.
+    """
+    out = dict(event)
+    primary = event["primary"]
+    out["dv_axes"], out["dv"], out["impulse"] = primary["dv_axes"], primary["dv"], primary["impulse"]
+    rebounds = [{**p, "merged": True} for p in event["other_pulses"] if p["peak_time"] > event["peak_time"]]
+    for e in later_events:
+        delay = e["peak_time"] - event["peak_time"]
+        if 0 < delay <= rebound_window_s:
+            rebounds.append({"start": e["start"], "end": e["end"], "peak_g": e["peak_g"],
+                             "peak_time": e["peak_time"], "delay": delay, "merged": False})
+    out["rebounds"] = sorted(rebounds, key=lambda r: r["peak_time"])
+    out["rebound_dv_share"] = ((event["dv_whole"] - primary["dv"]) / primary["dv"]) if primary["dv"] > 0 else 0.0
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +286,9 @@ def analyze_flight(accel_path, pressure_path, mass=None, manual=None, **changes)
     impact = max(later, key=lambda e: e["peak_g"]) if later else None
     if impact is opening:
         impact = None
+    if impact is not None:
+        impact = isolate_primary(impact, [e for e in events if e["start"] > impact["end"]],
+                                 s["rebound_window_s"])
 
     times = detect_phases(t_p, h, v,
                           opening["peak_time"] if opening else None,
@@ -295,6 +355,7 @@ def summary_row(flight_id, result):
         "impact_dv": impact["dv"] if impact else math.nan,
         "impulse": impact["impulse"] if impact else math.nan,
         "shocks_10g": result["shocks"][10],
+        "rebounds": len(impact["rebounds"]) if impact else 0,
         "difference": cc["difference"] if cc else math.nan,
         "check_ok": cc["ok"] if cc else None,
     }

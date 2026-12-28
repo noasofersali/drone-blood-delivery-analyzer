@@ -40,6 +40,9 @@ FLIGHTS = {   # made-up drops
 OPEN_DIR = np.array([-0.45, -0.68, 0.58])
 IMPACT_DIR = np.array([-0.62, -0.60, 0.50])
 REBOUNDS = [(0.09, 0.02, 0.08), (0.20, 0.02, 0.035)]   # (delay s, duration s, size relative to the main peak)
+# F03 also bounces once soon after the impact, closer than the 50 ms merge gap, so it falls inside the
+# impact window: the analysis must keep it out of the impact's Δv.
+CLOSE_REBOUND = {"F03": (0.035, 0.015, 0.15)}
 
 
 def pressure_at(height, p0):
@@ -78,7 +81,7 @@ def make_flight(flight_id, setup, rng):
     a += np.outer(np.clip(opening, 0, None), OPEN_DIR / np.linalg.norm(OPEN_DIR))
     a[:, 2] += np.where((rel > p["t_open"] + 1) & (t_a < landing), 0.3 * np.sin(2 * np.pi * 1.5 * t_a), 0)
     shape = half_sine(t_a, landing, sim["impact_duration"])
-    for delay, duration, size in REBOUNDS:
+    for delay, duration, size in REBOUNDS + ([CLOSE_REBOUND[flight_id]] if flight_id in CLOSE_REBOUND else []):
         shape += size * half_sine(t_a, landing + delay, duration)
     a += np.outer(shape * sim["impact_g"], IMPACT_DIR / np.linalg.norm(IMPACT_DIR))
     df = pd.DataFrame({"time": t_a, "x": a[:, 0], "y": a[:, 1], "z": a[:, 2]})
@@ -92,6 +95,7 @@ def make_flight(flight_id, setup, rng):
         "impact": landing, "descent_speed": sim["v_terminal_parachute"], "impact_speed": sim["v_impact"],
         "impact_g": sim["impact_g"], "impact_duration": sim["impact_duration"],
         "opening_g": sim["open_peak_g"], "p0": p0, "settings": setup,
+        "close_rebound": CLOSE_REBOUND.get(flight_id),
     }
 
 

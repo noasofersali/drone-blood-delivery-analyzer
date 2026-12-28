@@ -195,30 +195,53 @@ def guess_control(groups):
     return None
 
 
+def spearman_test(x, y, exact_up_to=8):
+    """Spearman ρ and two-sided p. With few points the usual p-value (t approximation) is wrong, so up to
+    exact_up_to points the p-value comes from every possible pairing (an exact permutation test)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    n = len(x)
+    if n < 3 or np.unique(x).size < 2 or np.unique(y).size < 2:
+        return math.nan, math.nan, ""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        rho = float(stats.spearmanr(x, y).statistic)
+        if n <= exact_up_to:
+            test = stats.permutation_test((x, y), lambda a, b: stats.spearmanr(a, b).statistic,
+                                          permutation_type="pairings", n_resamples=np.inf,
+                                          alternative="two-sided")
+            return rho, float(test.pvalue), "exact permutation"
+        return rho, float(stats.spearmanr(x, y).pvalue), "t approximation"
+
+
 def flight_link(table, flight_values, day=None):
-    """Excess hemolysis vs. the impact peak g of each unit's flight.
+    """Excess hemolysis vs. the impact peak g of the flight.
 
     flight_values: {flight_id: {"impact_g": ..., "impact_dv": ...}}. Uses the last study day by default.
-    Returns the points, Spearman ρ and p, and a warning when there are too few flights.
+    Units that flew together share one impact, so they are not independent: the units of each flight are
+    averaged first and the Spearman test uses one point per flight (n = number of flights).
+    Returns the unit points (for display), the per-flight means, ρ and p, and a warning when there are
+    too few flights.
     """
     flown = table[table["flight_id"].isin(flight_values)].copy()
     if flown.empty:
-        return {"points": [], "rho": math.nan, "p": math.nan, "n_flights": 0,
-                "warning": "No unit in the units table belongs to an analysed flight."}
+        return {"points": [], "flights": [], "rho": math.nan, "p": math.nan, "n_flights": 0, "n_units": 0,
+                "p_method": "", "warning": "No unit in the units table belongs to an analysed flight."}
     day = flown["day"].max() if day is None else day
     flown = flown[flown["day"] == day]
     flown["impact_g"] = flown["flight_id"].map(lambda f: flight_values[f]["impact_g"])
     flown["impact_dv"] = flown["flight_id"].map(lambda f: flight_values[f].get("impact_dv", math.nan))
-    n_flights = flown["flight_id"].nunique()
-    rho = p = math.nan
-    if len(flown) >= 3 and flown["impact_g"].nunique() > 1:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            result = stats.spearmanr(flown["impact_g"], flown["excess"])
-        rho, p = float(result.statistic), float(result.pvalue)
+    per_flight = (flown.groupby("flight_id")
+                  .agg(impact_g=("impact_g", "first"), impact_dv=("impact_dv", "first"),
+                       mean_excess=("excess", "mean"), sd=("excess", "std"), n_units=("excess", "size"))
+                  .reset_index().sort_values("impact_g"))
+    per_flight["sem"] = per_flight["sd"] / np.sqrt(per_flight["n_units"])
+    n_flights = len(per_flight)
+    rho, p, method = spearman_test(per_flight["impact_g"], per_flight["mean_excess"])
     warning = (f"Only {n_flights} flights — interpret with care." if n_flights < MIN_FLIGHTS_FOR_CORRELATION else "")
     return {"points": flown[["ID", "group", "flight_id", "impact_g", "impact_dv", "excess"]].to_dict("records"),
-            "rho": rho, "p": p, "n_flights": int(n_flights), "day": float(day), "warning": warning}
+            "flights": per_flight.drop(columns="sd").to_dict("records"),
+            "rho": rho, "p": p, "p_method": method, "n_flights": int(n_flights), "n_units": int(len(flown)),
+            "day": float(day), "warning": warning}
 
 
 def analyze_storage(measurements, units, literature, method="fit", flight_values=None, source=None):

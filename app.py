@@ -6,17 +6,19 @@ to a template. No calculations here (README section 9, rules 1–2).
 import json
 import math
 import numbers
+import os
 import re
+import secrets
 import time
 from datetime import date as Date
 from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.utils import secure_filename
 
-from logic import drop_model, flight, hemolysis, plots, route, storage, weather
+from logic import drop_model, export, flight, hemolysis, plots, route, storage, weather
 from logic.constants import COOLING_DEFAULTS, DRONE_DEFAULTS, DROP_DEFAULTS, FLIGHT_DEFAULTS
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,6 +36,9 @@ app.config.update(
     WEATHER_FETCH=weather.download,     # the tests replace this, so they never use the internet
     MAX_CONTENT_LENGTH=50 * 1024 * 1024,
 )
+# The session cookie remembers which files are in use, so every tab can use them without a new upload.
+# Set SECRET_KEY to keep the files across server restarts; otherwise a new key is made at every start.
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 WEATHER_CACHE = {}   # (lat, lon, date) → downloaded day, so changing the hour doesn't download again
 
 
@@ -102,6 +107,50 @@ def find_upload(upload_id):
 
 def example(name):
     return Path(app.config["EXAMPLE_FOLDER"]) / name
+
+
+# ---------------------------------------------------------------------------
+# Files shared between tabs: the last file of each kind is remembered in the session cookie
+# ---------------------------------------------------------------------------
+EXAMPLE_FILES = {"hemolysis": "hemolysis_example.csv", "units": "units_example.csv"}
+
+
+def remember_file(kind, upload_id, name, tab):
+    files = session.get("files", {})
+    files[kind] = {"id": upload_id, "name": name, "tab": tab}
+    session["files"] = files
+
+
+def current_file(kind):
+    """The file of this kind used last in any tab, with its path; None if there is none (or it is gone)."""
+    record = session.get("files", {}).get(kind)
+    if not record:
+        return None
+    path = example(EXAMPLE_FILES[kind]) if record["id"] == "example" else find_upload(record["id"])
+    return {**record, "path": path} if path else None
+
+
+def file_for(kind, field, label, tab):
+    """A file chosen now in `field`, otherwise the one used last in any tab. Returns (path, name)."""
+    uploaded = request.files.get(field)
+    if uploaded is not None and uploaded.filename:
+        upload_id, path = save_upload(field, label)
+        remember_file(kind, upload_id, uploaded.filename, tab)
+        return path, uploaded.filename
+    record = current_file(kind)
+    if record:
+        return record["path"], record["name"]
+    raise ValueError(f"Please choose the {label} (CSV file) or use the example files.")
+
+
+def use_examples(*kinds, tab):
+    for kind in kinds:
+        remember_file(kind, "example", f"{EXAMPLE_FILES[kind]} (example)", tab)
+
+
+def csv_download(table, filename):
+    return Response(table.to_csv(index=False, float_format="%.6g"), mimetype="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 def number(name, default, low=None, high=None, label=None, source=None):
@@ -213,23 +262,29 @@ def index():
 @app.route("/hemolysis", methods=["GET", "POST"])
 def hemolysis_page():
     error = results = None
-    alpha_value = request.form.get("alpha", str(hemolysis.ALPHA))
-    if request.method == "POST":
-        try:
+    alpha_value = request.form.get("alpha", session.get("alpha", str(hemolysis.ALPHA)))
+    try:
+        if request.method == "POST":
             alpha = number("alpha", hemolysis.ALPHA, 1e-6, 0.999999, "Significance level (α)")
+            session["alpha"] = alpha_value
             if request.form.get("example"):
-                upload_id, path, name = "example", example("hemolysis_example.csv"), "hemolysis_example.csv (example)"
+                use_examples("hemolysis", tab="Tab 1")
             else:
-                upload_id, path = save_upload("file", "hemolysis file")
-                name = request.files["file"].filename
-            analysis = hemolysis.analyze_csv(path, alpha=alpha)
-            results = {**hemolysis_sections(analysis, alpha), "upload_id": upload_id, "file_name": name,
+                file_for("hemolysis", "file", "hemolysis file", "Tab 1")
+        else:
+            alpha = number("alpha", hemolysis.ALPHA, 1e-6, 0.999999, "Significance level (α)",
+                           source={"alpha": alpha_value})
+        current = current_file("hemolysis")
+        if current:   # a file chosen here or in another tab: show its results straight away
+            analysis = hemolysis.analyze_csv(current["path"], alpha=alpha)
+            results = {**hemolysis_sections(analysis, alpha), "upload_id": current["id"], "file_name": current["name"],
                        "detected_columns": analysis["detected_columns"], "plot_data": analysis["plot_data"]}
-        except ValueError as exc:
-            error = str(exc)
-        except (OSError, UnicodeDecodeError) as exc:
-            error = f"Could not read or process that CSV file: {exc}"
-    return render_template("hemolysis.html", error=error, results=results, alpha_value=alpha_value)
+    except ValueError as exc:
+        error = str(exc)
+    except (OSError, UnicodeDecodeError) as exc:
+        error = f"Could not read or process that CSV file: {exc}"
+    return render_template("hemolysis.html", error=error, results=results, alpha_value=alpha_value,
+                           current=current_file("hemolysis"))
 
 
 @app.post("/hemolysis/recalculate")
@@ -265,42 +320,82 @@ def hemolysis_recalculate():
 # ---------------------------------------------------------------------------
 # Tab 2: Storage and transport effect
 # ---------------------------------------------------------------------------
+def storage_files():
+    """The hemolysis file and units table in use (the example units go with the example hemolysis file)."""
+    hemo, units = current_file("hemolysis"), current_file("units")
+    if hemo and not units and hemo["id"] == "example":
+        units = {"id": "example", "name": "units_example.csv (example)", "path": example("units_example.csv")}
+    return hemo, units
+
+
+def run_storage(form, literature):
+    hemo, units = storage_files()
+    if not hemo or not units:
+        return None
+    flights = stored_flights()
+    result = storage.analyze_storage(
+        hemolysis.long_table(hemo["path"]), storage.load_units(units["path"]), literature,
+        method=form["method"], source=form["source"] or None,
+        flight_values={fid: {"impact_g": f["impact_g"], "impact_dv": f["impact_dv"]}
+                       for fid, f in flights.items() if f.get("impact_g") is not None})
+    return result, f"{hemo['name']} + {units['name']}"
+
+
 @app.route("/storage", methods=["GET", "POST"])
 def storage_page():
     error = results = None
-    form = {"method": request.values.get("method", "fit"), "source": request.values.get("source", "")}
+    saved = session.get("storage_form", {})
+    form = {"method": request.values.get("method", saved.get("method", "fit")),
+            "source": request.values.get("source", saved.get("source", ""))}
     try:
         literature = storage.load_literature(app.config["LITERATURE_FILE"])
     except (OSError, ValueError) as exc:
         return render_template("storage.html", error=f"Literature file: {exc}", results=None, form=form,
-                               sources=[])
+                               sources=[], files=storage_files())
     sources = sorted(literature["source"].unique())
-    if request.method == "POST":
-        try:
+    try:
+        if request.method == "POST":
+            session["storage_form"] = form
             if request.form.get("example"):
-                hemo_path, units_path = example("hemolysis_example.csv"), example("units_example.csv")
-                names = "hemolysis_example.csv + units_example.csv (example)"
+                use_examples("hemolysis", "units", tab="Tab 2")
             else:
-                _, hemo_path = save_upload("hemolysis", "hemolysis file")
-                _, units_path = save_upload("units", "units table")
-                names = f"{request.files['hemolysis'].filename} + {request.files['units'].filename}"
-            flights = stored_flights()
-            result = storage.analyze_storage(
-                hemolysis.long_table(hemo_path), storage.load_units(units_path), literature,
-                method=form["method"], source=form["source"] or None,
-                flight_values={fid: {"impact_g": f["impact_g"], "impact_dv": f["impact_dv"]}
-                               for fid, f in flights.items() if f.get("impact_g") is not None})
+                file_for("hemolysis", "hemolysis", "hemolysis file", "Tab 2")
+                file_for("units", "units", "units table", "Tab 2")
+        ran = run_storage(form, literature)
+        if ran:
+            result, names = ran
             band = literature_band_for(result, literature)
             charts = plots.storage_charts(result, literature, band)
             results = {"names": names, "curve": result["curve"], "summary": result["summary"].to_dict("records"),
                        "control": result["control_group"], "missing": result["missing_units"],
                        "link": result["link"], "charts": charts_json(charts),
                        "table": result["table"].sort_values(["group", "ID", "day"]).to_dict("records")}
-        except ValueError as exc:
-            error = str(exc)
-        except (OSError, UnicodeDecodeError, KeyError) as exc:
-            error = f"Could not read or process the files: {exc}"
-    return render_template("storage.html", error=error, results=results, form=form, sources=sources)
+    except ValueError as exc:
+        error = str(exc)
+    except (OSError, UnicodeDecodeError, KeyError) as exc:
+        error = f"Could not read or process the files: {exc}"
+    return render_template("storage.html", error=error, results=results, form=form, sources=sources,
+                           files=storage_files())
+
+
+@app.get("/storage/<table>.csv")
+def storage_csv(table):
+    if table not in ("units", "groups", "flights"):
+        return not_found(None)
+    try:
+        literature = storage.load_literature(app.config["LITERATURE_FILE"])
+        form = {"method": "fit", "source": "", **session.get("storage_form", {})}
+        ran = run_storage(form, literature)
+    except (OSError, UnicodeDecodeError, KeyError, ValueError) as exc:
+        return render_template("error.html", message=f"Could not make the table: {exc}"), 400
+    if not ran:
+        return render_template("error.html", message="Analyse the files in Tab 2 first."), 400
+    result = ran[0]
+    if table == "units":
+        return csv_download(export.excess_table(result["table"]), "excess_hemolysis_per_unit.csv")
+    if table == "groups":
+        return csv_download(export.group_table(result["summary"], result["control_group"]), "excess_by_group_and_day.csv")
+    return csv_download(export.flight_link_table(result["link"]), "excess_per_flight.csv")
 
 
 def literature_band_for(result, literature):
@@ -318,20 +413,25 @@ PHASE_FIELDS = [("release", "Release"), ("opening", "Parachute opening"), ("stea
                 ("impact", "Impact")]
 
 
+FLIGHT_FORM_KEYS = ("flight_id", "example_flight", "phase_note", "drop_point", "drop_date", "drop_hour",
+                    "upload_ids", "upload_names", "source")
+
+
 @app.route("/flight", methods=["GET", "POST"])
 def flight_page():
     error = results = None
-    form = {key: request.values.get(key, "") for key, *_ in FLIGHT_FIELDS}
-    form.update({f"phase_{k}": request.values.get(f"phase_{k}", "") for k, _ in PHASE_FIELDS})
-    form.update({k: request.values.get(k, "") for k in ("flight_id", "example_flight", "phase_note",
-                                                          "drop_point", "drop_date", "drop_hour", "upload_ids")})
-    form["example_flight"] = form["example_flight"] or "F02"
+    keys = [key for key, *_ in FLIGHT_FIELDS] + [f"phase_{k}" for k, _ in PHASE_FIELDS] + list(FLIGHT_FORM_KEYS)
     if request.method == "POST":
+        form = {key: request.values.get(key, "") for key in keys}
+    else:   # the flight analysed last, in this or an earlier visit to the tab
+        form = {key: "" for key in keys} | session.get("flight_form", {})
+    form["example_flight"] = form["example_flight"] or "F02"
+    if request.method == "POST" or form["source"]:
         try:
-            settings = {key: number(key, None, low, high, label) for key, label, low, high in FLIGHT_FIELDS}
-            manual = {k: number(f"phase_{k}", None, 0, 1e6, f"{label} time") for k, label in PHASE_FIELDS}
+            settings = {key: number(key, None, low, high, label, source=form) for key, label, low, high in FLIGHT_FIELDS}
+            manual = {k: number(f"phase_{k}", None, 0, 1e6, f"{label} time", source=form) for k, label in PHASE_FIELDS}
             manual = {k: v for k, v in manual.items() if v is not None}
-            if request.form.get("source") == "example":
+            if form["source"] == "example":
                 flight_id = form["example_flight"]
                 if flight_id not in EXAMPLE_FLIGHTS:
                     raise ValueError("Unknown example flight.")
@@ -341,24 +441,34 @@ def flight_page():
                 flight_id = form["flight_id"].strip() or "uploaded"
                 result = flight.analyze_flight(accel_path, pressure_path, manual=manual, **settings)
                 form["flight_id"] = flight_id
-            remember_flight(flight_id, flight_record(flight_id, result))
-            weather_note = fetch_flight_weather(flight_id, form)
+            weather_note = ""
+            if request.method == "POST":
+                remember_flight(flight_id, flight_record(flight_id, result))
+                weather_note = fetch_flight_weather(flight_id, form)
+                session["flight_form"] = {k: v for k, v in form.items() if not k.startswith("drop_")}
             results = flight_results(flight_id, result, manual, weather_note)
         except ValueError as exc:
             error = str(exc)
         except (OSError, UnicodeDecodeError, KeyError) as exc:
             error = f"Could not read or process the sensor files: {exc}"
     return render_template("flight.html", error=error, results=results, form=form, fields=FLIGHT_FIELDS,
-                           phase_fields=PHASE_FIELDS, defaults=FLIGHT_DEFAULTS, examples=EXAMPLE_FLIGHTS,
-                           )
+                           phase_fields=PHASE_FIELDS, defaults=FLIGHT_DEFAULTS, examples=EXAMPLE_FLIGHTS)
+
+
+@app.get("/flight/flights.csv")
+def flights_csv():
+    log = weather_log_rows()
+    rows = [{**record, "weather": weather.weather_at(log, fid)} for fid, record in stored_flights().items()]
+    return csv_download(export.flights_table(rows), "analysed_flights.csv")
 
 
 def uploaded_flight_files(form):
-    """New uploads, or the files uploaded before (their ids are kept in a hidden field)."""
+    """New uploads, or the files uploaded before (their ids are kept in the form and the session)."""
     if request.files.get("accel") and request.files["accel"].filename:
         accel_id, accel_path = save_upload("accel", "acceleration file")
         pressure_id, pressure_path = save_upload("pressure", "pressure file")
         form["upload_ids"] = f"{accel_id},{pressure_id}"
+        form["upload_names"] = f"{request.files['accel'].filename} + {request.files['pressure'].filename}"
         return accel_path, pressure_path
     ids = form["upload_ids"].split(",") if form["upload_ids"] else []
     paths = [find_upload(i) for i in ids]
@@ -545,6 +655,21 @@ def weather_page():
                        charts=results["charts"], map=results["map"])
     return render_template("weather.html", error=error, results=results, form=form, fields=WEATHER_FIELDS,
                            plan_fields=PLAN_FIELDS, defaults=DRONE_DEFAULTS)
+
+
+@app.get("/weather/hours.csv")
+def weather_csv():
+    """The whole day hour by hour, with the GO / NO-GO result of every hour (same settings as the page)."""
+    form = weather_form()
+    try:
+        r = weather_results(form)
+    except ValueError as exc:
+        return render_template("error.html", message=str(exc)), 400
+    args = {"start": route.parse_point(form["start"]), "drop": route.parse_point(form["drop"]),
+            "settings": r["settings"], "drop_height": r["plan_in"]["drop_height"],
+            "descent_speed": r["plan_in"]["descent_speed"]}
+    table = export.weather_table(r["start_day"]["hours"], r["drop_day"]["hours"], **args)
+    return csv_download(table, f"weather_{r['day'].isoformat()}.csv")
 
 
 @app.errorhandler(413)

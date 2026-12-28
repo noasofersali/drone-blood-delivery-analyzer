@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import error_box %}
+{% from "_macros.html" import error_box, file_in_use %}
 
 {% block content %}
 <section class="hero">
@@ -13,6 +13,7 @@
         <label class="field field-file">
             <span class="field-label">CSV file</span>
             <input type="file" name="file" accept=".csv,text/csv">
+            {{ file_in_use(current) }}
         </label>
         <label class="field field-alpha">
             <span class="field-label">Significance level (α)</span>

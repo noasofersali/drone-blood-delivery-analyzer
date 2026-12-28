@@ -67,6 +67,32 @@ def test_impact_dv_matches_the_descent_speed(flight_id):
     assert r["descent_speed"] == pytest.approx(TRUTH[flight_id]["descent_speed"], rel=0.05)
 
 
+def test_rebound_in_the_window_is_kept_out_of_dv():
+    peak_g, duration = 40.0, 0.012
+    t = np.arange(0, 1.0, 1e-5)
+    main = np.where((t >= 0.7) & (t <= 0.7 + duration), peak_g * np.sin(np.pi * (t - 0.7) / duration), 0.0)
+    # a rebound of 8 g for 15 ms, 30 ms after the impact starts (closer than the 50 ms merge gap)
+    start, d2 = 0.73, 0.015
+    rebound = np.where((t >= start) & (t <= start + d2), 8.0 * np.sin(np.pi * (t - start) / d2), 0.0)
+    accel = pd.DataFrame({"time": t, "x": main + rebound, "y": 0.0, "z": 0.0})
+    s = {**FLIGHT_DEFAULTS, "threshold_g": 2.0}
+    windows = flight.find_events(t, np.abs(main + rebound), 2.0, s["merge_s"], s["pad_s"])
+    assert len(windows) == 1                       # the rebound is merged into the impact window
+    e = flight.isolate_primary(flight.event_metrics(accel, windows[0], 1.0, s), [], s["rebound_window_s"])
+    # formula: Δv = 2 · A · T / π, of the main pulse only
+    assert e["dv"] == pytest.approx(2 * peak_g * G * duration / math.pi, rel=0.01)
+    assert e["dv_whole"] == pytest.approx(2 * G * (peak_g * duration + 8.0 * d2) / math.pi, rel=0.01)
+    assert len(e["rebounds"]) == 1 and e["rebounds"][0]["merged"]
+    assert e["rebounds"][0]["peak_g"] == pytest.approx(8.0, rel=0.01)
+
+
+def test_f03_rebound_inside_the_window_does_not_inflate_dv():
+    r = flight.analyze_flight(EXAMPLES / "F03_accel.csv", EXAMPLES / "F03_pressure.csv")
+    assert any(rb["merged"] for rb in r["impact"]["rebounds"])
+    assert r["impact"]["dv"] == pytest.approx(r["descent_speed"], rel=0.10)
+    assert r["impact"]["dv_whole"] > 1.15 * r["impact"]["dv"]
+
+
 def test_file_with_and_without_header_gives_the_same_result(tmp_path):
     accel = pd.read_csv(EXAMPLES / "F01_accel.csv")           # F01 has a header row
     accel.to_csv(tmp_path / "no_header.csv", header=False, index=False)

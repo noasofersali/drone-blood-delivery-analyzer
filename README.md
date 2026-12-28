@@ -70,6 +70,16 @@ Each tab works on its own with its own inputs. The tabs are also connected: resu
 be passed to another (for example, the measured impact g of each flight is shown next to the excess
 hemolysis of the units carried on that flight).
 
+**Files are shared between tabs.** A file is uploaded once: the app remembers the last file of each
+kind (hemolysis file, units table, flight logs) in the browser session, and every tab that needs it
+uses it without a new upload. Each upload field shows the file in use and the tab it was chosen in;
+choosing a new file replaces it everywhere. When you come back to a tab, its results are shown again.
+
+**Results can be downloaded.** Each main table has a "Download CSV" button, with clear column names
+and units, ready for Excel, Prism or R: Tab 2 (every measurement, mean excess per group and day,
+per-flight means), Tab 3 (all analysed flights with their weather) and Tab 5 (the whole day hour by
+hour at both points, with the GO / NO-GO result and failed rules of each hour).
+
 ---
 
 ## 3. Input files
@@ -223,8 +233,14 @@ that literature values come from other labs.
 a limit are highlighted.
 
 **2.5 Link to flight stress.** For flown units, the impact peak g and Δv of their flight (from Tab 3)
-are added to the table. A scatter plot shows excess hemolysis vs. impact peak g, with a Spearman
-correlation (`scipy.stats.spearmanr`) and a warning when there are fewer than 5 flights.
+are added to the table. Units that flew together share one impact, so they are **not independent**:
+testing every unit on its own would count one flight several times and make the p-value look stronger
+than it is (pseudo-replication). So the excess of the units of each flight is **averaged first**
+(mean ± SEM per flight, last study day), and the Spearman correlation (`scipy.stats.spearmanr`) uses one
+point per flight, n = number of flights. With 8 flights or fewer the p-value is **exact**: every possible
+pairing of the flights' impacts and means is tried (`scipy.stats.permutation_test`), because the usual
+approximation is wrong for so few points. A warning is shown when there are fewer than 5 flights.
+The scatter plot shows the flight means with SEM bars, and the single units faded behind them.
 
 **Plots:**
 - expected curve with literature points and range band; the user's units placed on it by age
@@ -279,10 +295,17 @@ total fall time.
 
    crosses a threshold (default 2 g). Crossings closer than 50 ms are merged into one event.
    The window starts 20 ms before the first crossing and ends 20 ms after the last.
-2. **Offset removal:** subtract the mean of each axis in a quiet 0.5 s period before the event.
+2. **Primary pulse and rebounds (impact):** merging can pull a rebound (the box bouncing) into the impact
+   window, and integrating over it would add the rebound to |Δv|. So the window is split into pulses:
+   runs of |a| above the threshold, where a dip shorter than 5 ms does not split a run. The pulse with
+   the highest peak is the **primary pulse**. The impact's Δv and impulse are integrated from the window
+   start to the end of the primary pulse + 20 ms (at most halfway to the next pulse). Later pulses in the
+   window, and separate events up to 0.5 s after the impact peak, are listed as **rebounds** (time after
+   the peak, peak g) and flagged on the page; the Δv over the whole window is shown next to it.
+3. **Offset removal:** subtract the mean of each axis in a quiet 0.5 s period before the event.
    (The sensor seems to read about 0 g at rest rather than 1 g, so the app does not assume gravity is
    included. Offset removal handles both cases.)
-3. **Optional low-pass filter:** 4th-order Butterworth, zero-phase (`scipy.signal.butter` +
+4. **Optional low-pass filter:** 4th-order Butterworth, zero-phase (`scipy.signal.butter` +
    `filtfilt`). Cut-off chosen by the user (default off).
 
 **3.5 Values calculated for each event.**
@@ -291,7 +314,7 @@ total fall time.
 |---|---|
 | Peak acceleration per axis and resultant | max of \|a_x\|, \|a_y\|, \|a_z\|, \|a\| (in g) and time of peak |
 | Pulse duration | time with \|a\| above the threshold |
-| Velocity change per axis | Δv_i = ∫ a_i dt over the window (trapezoid rule, `scipy.integrate.trapezoid`) |
+| Velocity change per axis | Δv_i = ∫ a_i dt over the window (trapezoid rule, `scipy.integrate.trapezoid`); for the impact, up to the end of the primary pulse |
 | Velocity over time | v_i(t) = ∫ from window start to t of a_i dt (`scipy.integrate.cumulative_trapezoid`) |
 | Total velocity change | \|Δv\| = √(Δv_x² + Δv_y² + Δv_z²) |
 | Force per axis and total | F = m · a, with m = payload mass (N) |
@@ -318,7 +341,8 @@ shows wind, gusts and air temperature in the all-flights table.
   marked with a point and a short label. The whole window is downsampled for display, but the samples
   around each event are kept at full rate, so the peaks are not lost;
 - for each event: zoomed acceleration per axis, velocity per axis and |Δv| (from integration) with the
-  descent speed from pressure as a reference line, and force;
+  descent speed from pressure as a reference line, and force; on the impact plots the primary pulse and
+  any rebounds inside the window are shaded;
 - a summary table of all flights side by side, including the weather at the drop time.
 
 All numbers in the summary cards and tables come from the same arrays that are plotted.
@@ -526,7 +550,8 @@ checked:
   free fall, parachute opening at a set time, steady descent, landing, ground), with ± 5 Pa noise and
   a spike at impact; acceleration at 1,000 Hz (keeps the files small) for a window around the drop, with sensor noise, a
   parachute opening jolt, an impact half-sine pulse with known peak and duration, and two smaller
-  rebounds;
+  rebounds (90 and 200 ms later); F03 also has a third rebound only 35 ms after the impact, close enough
+  to be merged into the impact window, to check that it is kept out of Δv;
 - saved example weather responses (JSON) for two locations and one date, and an example weather log
   with archive rows for the three example flights.
 
@@ -552,6 +577,9 @@ a **different method** than the code (by hand or with a formula), never with the
 | flight | generated flight file | phases found within 0.2 s of the true times |
 | flight | file with and without a header row | same result |
 | flight | generated impact | Δv from acceleration within 10 % of the descent speed from pressure |
+| flight | half-sine impact + a rebound 30 ms later | Δv = 2 · A · T / π of the main pulse only; rebound listed |
+| flight | F03 (rebound inside the window) | primary Δv within 10 % of the descent speed; whole-window Δv clearly larger |
+| storage | 3 flights × 2 units, means rising with impact g | ρ = 1, exact p = 2/3! = 0.33 (not 0) |
 | drop model | no drag (C_d = 0), 1 s after release | v = 9.807 m/s, fallen 4.903 m |
 | drop model | long fall with drag | speed reaches v_t from the formula within 1 % |
 | drop model | impact: v = 4 m/s, s = 0.05 m | mean a = 160 m/s² (16.3 g), Δt = 25 ms |
@@ -604,7 +632,9 @@ Each tab has a button to load the example files, so the app can be tried without
 - Tab 2: the fitted curve has a ≈ 0.09 %, b ≈ 0.32 %, τ ≈ 24 days (the values used to make the data);
   the control group has no excess, the flown groups have a clear excess that grows by day 2.
 - Tab 3: three flights from 150, 200 and 250 m; phases within 0.2 s of the true times; the impact Δv
-  from acceleration within 1 % of the descent speed from pressure.
+  from acceleration within 1 % of the descent speed from pressure. F03 shows a rebound warning: counting
+  the rebounds would give about 5.7 m/s instead of 4.5 m/s.
+- Tab 2 (link): one point per flight; with 3 flights ρ = 1 but p = 0.33, so no claim can be made yet.
 - Tab 4: calibrating from F02 gives back its descent speed (5.2 m/s), impact (87 g) and opening peak.
 - Tab 5: with the example weather, the gusts are above the limit in the late morning (NO-GO) and the
   next GO hour is shown.
@@ -627,6 +657,7 @@ drone-blood-delivery-analyzer/
 │   ├── drop_model.py           # Tab 4: equation of motion, impact model, sweeps, calibration
 │   ├── route.py                # Tab 5: distance, bearing, wind components, drift, cooling
 │   ├── weather.py              # Tab 5: Open-Meteo download, weather log, go/no-go rules
+│   ├── export.py               # result tables for the "Download CSV" buttons
 │   └── plots.py                # builds the Plotly figure data (JSON) for all tabs
 ├── templates/
 │   ├── base.html               # page frame and tab navigation
@@ -726,16 +757,3 @@ Flask, pandas, numpy, scipy, certifi, pytest. Plotly.js is loaded by the browser
 the weather download uses Python's built-in `urllib`, with `certifi`'s certificate list for HTTPS.
 
 ---
-
-## 11. References
-
-- Storage hemolysis in SAGM red cells:
-  [PMC3082708](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3082708/),
-  [PMC5640527](https://pmc.ncbi.nlm.nih.gov/articles/PMC5640527),
-  [PMC4173075](https://pmc.ncbi.nlm.nih.gov/articles/PMC4173075)
-- [Barometric formula](https://en.wikipedia.org/wiki/Barometric_formula)
-- [Drag equation](https://en.wikipedia.org/wiki/Drag_equation) and [terminal velocity](https://en.wikipedia.org/wiki/Terminal_velocity)
-- [Haversine formula](https://en.wikipedia.org/wiki/Haversine_formula)
-- [Wind profile power law](https://en.wikipedia.org/wiki/Wind_profile_power_law)
-- [Newton's law of cooling](https://en.wikipedia.org/wiki/Newton%27s_law_of_cooling)
-- [Open-Meteo API documentation](https://open-meteo.com/en/docs)
